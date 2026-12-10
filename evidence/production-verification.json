@@ -1,13 +1,13 @@
 {
-  "verifiedAt": "2026-12-10T10:02:10Z",
+  "verifiedAt": "2026-12-10T10:05:57Z",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
     "status": "READY",
-    "deploymentCommit": "17d7fb343b479a6f2361173eebd9dc683189d4fb",
-    "deploymentId": "dpl_9jnGrxib6XgftXk2pS5qaw6NDNjo",
+    "deploymentCommit": "3e4d6f50ff9b53f65b145f5cca1406cabe38c320",
+    "deploymentId": "dpl_GSWeUyXKrypJKRsgyugZdFFgcvD6",
     "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed", "signedWalletDesktop": "passed", "signedWalletMobile": "passed" }
   },
-  "githubActions": { "workflow": "Anchor CI", "run": 13, "commit": "17d7fb343b479a6f2361173eebd9dc683189d4fb", "conclusion": "success" },
+  "githubActions": { "workflow": "Anchor CI", "run": 14, "commit": "3e4d6f50ff9b53f65b145f5cca1406cabe38c320", "conclusion": "success" },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
     "deploymentId": "7d34445fada146b9b82ffda7938920a8",

@@ -15,7 +15,7 @@ Updated 2026-12-10 UTC.
 - Added real provider/deployed contract tests, adversarial engine tests, D1 schema tests, production auth smoke coverage, desktop/mobile Playwright coverage and GitHub Actions CI.
 - Verified the deployed signed journey with a real Ed25519 challenge: persisted position → OpenAI-backed proposal → approval → rule pause/resume/delete → position pause/resume → export → incident listing → delete → logout/replay rejection.
 - Verified an unattended Cloudflare Cron invocation persisted in D1 at `2026-12-10T08:55:51.354Z`; the controlled one-minute probe was restored to the production `*/30 * * * *` cadence.
-- GitHub Actions `Anchor CI` run 9 passed on commit `8ab4b4a`, including lint, typecheck, unit/adversarial tests, local D1 contract, read-only guard, production build and desktop/mobile Playwright.
+- GitHub Actions `Anchor CI` run 14 passed on commit `3e4d6f5`, including lint, typecheck, unit/adversarial tests, local D1 schema and lease contract, read-only guard, production build and desktop/mobile Playwright.
 - Hardened commit `5d0dd36` adds deterministic numerical fact validation, complete lookback retrieval, cross-pool coverage classification, adaptive tool plans, provider cache/budget/coalescing safeguards, rule-level scheduler leases/renewal, transactional incident persistence and recovery markers, plus signed-wallet desktop/mobile browser tests and the D1 lease-concurrency contract.
 - Remote D1 migration `0003_scheduler_provider_hardening.sql` is applied. Worker deployment `7e36d5826d4a40228cf861c5fbb3f742` and Vercel production commit `5d0dd3681d8dc0776061c2df6f121f56804cc631` are live. Real provider/deployed contracts, production authenticated smoke and five Playwright journeys pass after deployment.
 
