@@ -797,7 +797,7 @@ async function handlePositionPatch({ request, env }: RequestContext, positionId:
   const status = action === "pause" ? "paused" : "active";
   const now = nowIso();
   await env.DB.batch([
-    env.DB.prepare("UPDATE watched_positions SET status = ?1, next_check_at = ?2, updated_at = ?2 WHERE id = ?3").bind(status, action === "pause" ? null : now, positionId),
+    env.DB.prepare("UPDATE watched_positions SET status = ?1, next_check_at = ?2, updated_at = ?3 WHERE id = ?4").bind(status, action === "pause" ? null : now, now, positionId),
     env.DB.prepare("INSERT INTO audit_events (id, user_id, action, target_type, target_id, created_at, metadata_json) VALUES (?1, ?2, ?3, 'position', ?4, ?5, ?6)").bind(id("audit"), session.userId, action, positionId, now, JSON.stringify({ status })),
   ]);
   await addTimeline(env, positionId, action === "pause" ? "monitoring_paused" : "monitoring_resumed", action === "pause" ? "Monitoring paused by the wallet owner." : "Monitoring resumed by the wallet owner.", [], { status });

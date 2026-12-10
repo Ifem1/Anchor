@@ -37,7 +37,6 @@ async function request(path, init = {}, cookie) {
 }
 
 function assertOk(result, expected, label) {
-  if (result.response.status !== expected) console.error(`${label} response:`, result.body);
   if (result.response.status !== expected) throw new Error(`${label}: expected ${expected}, received ${result.response.status} ${JSON.stringify(result.body).slice(0, 240)}`);
 }
 
