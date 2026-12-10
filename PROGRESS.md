@@ -15,6 +15,7 @@ Updated 2026-12-10 UTC.
 - Added real provider/deployed contract tests, adversarial engine tests, D1 schema tests, production auth smoke coverage, desktop/mobile Playwright coverage and GitHub Actions CI.
 - Verified the deployed signed journey with a real Ed25519 challenge: persisted position → OpenAI-backed proposal → approval → rule pause/resume/delete → position pause/resume → export → incident listing → delete → logout/replay rejection.
 - Verified an unattended Cloudflare Cron invocation persisted in D1 at `2026-12-10T08:55:51.354Z`; the controlled one-minute probe was restored to the production `*/30 * * * *` cadence.
+- GitHub Actions `Anchor CI` run 9 passed on commit `8ab4b4a`, including lint, typecheck, unit/adversarial tests, local D1 contract, read-only guard, production build and desktop/mobile Playwright.
 
 ## Verification boundary
 

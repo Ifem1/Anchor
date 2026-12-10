@@ -6,6 +6,7 @@
     "deploymentCommit": "15d338f853f4a4f2b7e364f974233626b3296a9d",
     "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed" }
   },
+  "githubActions": { "workflow": "Anchor CI", "run": 9, "commit": "8ab4b4a2a5ae16599b900776462b0c49aa983081", "conclusion": "success" },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
     "deploymentId": "655e41552e404e498f4239faaeb5d686",
