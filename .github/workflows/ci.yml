@@ -27,6 +27,10 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox
       - run: npm run test:e2e
+      - name: Serve the newly built web app
+        run: npm run start --workspace @anchor/web > /tmp/anchor-web.log 2>&1 &
+      - name: Test the newly built web app locally
+        run: ANCHOR_E2E_BASE_URL=http://127.0.0.1:3000 npx playwright test tests/e2e/local-build.spec.ts --project=chromium
       - name: Run protected production lifecycle smoke
         if: ${{ github.ref == 'refs/heads/main' && vars.ANCHOR_ENABLE_LIVE_PRODUCTION_TESTS == 'true' }}
         run: npm run test:production-auth

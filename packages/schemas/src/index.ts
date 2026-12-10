@@ -49,9 +49,9 @@ export type Observation = z.infer<typeof ObservationSchema>;
 
 export const ClaimFactSchema = z.object({
   kind: z.enum(["value", "percent_change"]),
-  observationId: z.string().optional(),
-  fromObservationId: z.string().optional(),
-  toObservationId: z.string().optional(),
+  observationId: z.string().nullable().optional(),
+  fromObservationId: z.string().nullable().optional(),
+  toObservationId: z.string().nullable().optional(),
   value: z.number().finite(),
   unit: z.string().min(1).max(32),
 });
