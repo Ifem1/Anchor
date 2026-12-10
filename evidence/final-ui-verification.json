@@ -25,6 +25,11 @@
     "readOnlyGuard": "passed",
     "freshBuildReplay": "passed"
   },
+  "githubActions": {
+    "run": 28,
+    "commit": "e71863686b34750c3f8b0239204a3b298f1c4df4",
+    "conclusion": "success"
+  },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
     "lastObservedDeployment": "506621d84e3c4de2b342bb4d4cd986e5",
