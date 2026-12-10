@@ -1,0 +1,10 @@
+{
+  "status": "implementation-contract",
+  "checks": [
+    { "case": "failed signature", "expected": "not-found or failed; never a fill", "status": "covered-by-code-path" },
+    { "case": "transfer received", "expected": "positive token delta only; cost basis unknown", "status": "covered-by-parser" },
+    { "case": "supported swap", "expected": "positive and negative token deltas with successful metadata", "status": "covered-by-parser" },
+    { "case": "missing metadata", "expected": "ambiguous or missing history", "status": "covered-by-parser" }
+  ],
+  "note": "A concrete live signature audit is recorded only after a public signature is supplied or verified from a permitted fixture."
+}

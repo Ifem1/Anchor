@@ -1,0 +1,25 @@
+{
+  "name": "anchor",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/web", "apps/worker", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace @anchor/web",
+    "dev:worker": "npm run dev --workspace @anchor/worker",
+    "build": "npm run build --workspace @anchor/web && npm run typecheck --workspace @anchor/worker",
+    "lint": "npm run lint --workspace @anchor/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:replay": "vitest run tests/replay",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "db:migrate:local": "wrangler d1 migrations apply anchor-db --local --config apps/worker/wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply anchor-db --remote --config apps/worker/wrangler.jsonc",
+    "check:read-only": "node scripts/check-read-only.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

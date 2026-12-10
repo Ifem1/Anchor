@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { evaluateRule, incidentKey, percentChange, plainRule, validateReport } from "@anchor/engine";
+import type { Observation, Rule } from "@anchor/schemas";
+
+const rule: Rule = {
+  network: "mainnet-beta",
+  mint: "Mint1111111111111111111111111111111111111111",
+  metric: "selected_pool_liquidity_usd",
+  poolIds: ["pool-1"],
+  lookbackHours: 24,
+  operator: "percent_change_below",
+  thresholdPercent: -25,
+  source: "coingecko_onchain_pool_snapshots",
+  maxObservationAgeMinutes: 90,
+  missingData: "UNKNOWN",
+};
+
+function observation(id: string, value: number | null, receivedAt = "2026-12-09T12:00:00.000Z"): Observation {
+  return { id, source: "coingecko", metric: rule.metric, mint: rule.mint, poolId: "pool-1", value, unit: "USD", observedAt: receivedAt, receivedAt, provenance: "fixture", status: value === null ? "unavailable" : "replay" };
+}
+
+describe("Anchor deterministic rule engine", () => {
+  it("uses decimal-safe percentage semantics", () => {
+    expect(percentChange(75, 100)).toBe(-25);
+    expect(percentChange(0, 0)).toBeNull();
+  });
+
+  it("marks a deterioration as breached", () => {
+    const result = evaluateRule(rule, observation("current", 70), observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z"));
+    expect(result.state).toBe("BREACHED");
+    expect(result.changePct).toBe(-30);
+  });
+
+  it("does not turn missing data into a pass", () => {
+    const result = evaluateRule(rule, observation("current", null), observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z"));
+    expect(result.state).toBe("UNKNOWN");
+  });
+
+  it("rejects stale or mismatched evidence", () => {
+    expect(evaluateRule(rule, observation("current", 70, "2026-12-09T12:00:00.000Z"), observation("baseline", 100, "2026-12-08T00:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
+    expect(evaluateRule(rule, { ...observation("current", 70), mint: "OtherMint111111111111111111111111111111111111" }, observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
+  });
+
+  it("deduplicates by position, rule version and interval", () => {
+    expect(incidentKey("p1", "r1", "window")).toBe("p1:r1:window");
+  });
+
+  it("renders an explicit rule", () => {
+    expect(plainRule(rule)).toContain("selected pool liquidity usd");
+    expect(plainRule(rule)).toContain("UNKNOWN");
+  });
+
+  it("rejects an unsourced numeric claim", () => {
+    expect(() => validateReport({
+      incidentId: "i1",
+      ruleState: "BREACHED",
+      finding: "supported",
+      observations: ["missing"],
+      claims: [{ kind: "measurement", observationIds: ["missing"], text: "Liquidity fell 28%." }],
+      impactScope: "unknown",
+      uncertainty: [],
+      suggestedReviewStep: "review",
+      followUpAt: null,
+    }, new Map())).toThrow();
+  });
+});

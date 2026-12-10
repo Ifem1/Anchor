@@ -1,0 +1,17 @@
+{
+  "status": "replay-covered-live-provider-call-pending",
+  "allowlistedTools": [
+    "get_position",
+    "get_rule_context",
+    "get_market_snapshots",
+    "get_pool_events",
+    "get_size_quote",
+    "get_transaction"
+  ],
+  "validator": {
+    "requiresObservationIds": true,
+    "rejectsUnmatchedNumericClaims": true,
+    "rejectsArbitraryUrls": true,
+    "deterministicFallback": true
+  }
+}

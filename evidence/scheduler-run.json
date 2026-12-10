@@ -1,0 +1,5 @@
+{
+  "status": "pending-deployment",
+  "requiredProof": "actual unattended Cloudflare Cron invocation with D1 observation, incident and investigation records",
+  "manualRunsAreNotCron": true
+}

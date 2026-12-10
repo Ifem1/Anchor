@@ -1,0 +1,8 @@
+{
+  "name": "@anchor/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@anchor/schemas": "0.1.0" }
+}

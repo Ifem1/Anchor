@@ -1,0 +1,12 @@
+{
+  "status": "live-shape-verified",
+  "jupiter": {
+    "endpoint": "swap/v2/order",
+    "input": "wrapped SOL mint",
+    "output": "USDC mint",
+    "amountRaw": "1000000",
+    "takerOmitted": true,
+    "execution": "not performed"
+  },
+  "interpretation": "Quotes are amount-specific estimates. CoinGecko reference value and Jupiter output are not settlement and are never retroactively applied to an old fill."
+}

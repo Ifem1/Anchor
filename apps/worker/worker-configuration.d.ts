@@ -1,0 +1,22 @@
+interface Env {
+  DB: D1Database;
+  COINGECKO_PRO_API_KEY: string;
+  HELIUS_API_KEY: string;
+  JUPITER_API_KEY: string;
+  OPENAI_API_KEY: string;
+  SESSION_SECRET: string;
+  COINGECKO_BASE_URL: string;
+  JUPITER_BASE_URL: string;
+  MAINNET_RPC_URL?: string;
+  ALLOWED_ORIGINS: string;
+  APP_URL: string;
+  LLM_PROVIDER: "openai";
+  LLM_MODEL: string;
+  DEFAULT_MONITOR_INTERVAL_MINUTES: string;
+  MAX_WATCHED_POSITIONS_PER_USER: string;
+  MAX_AGENT_TOOL_CALLS_PER_RUN: string;
+  MAX_AGENT_MODEL_CALLS_PER_RUN: string;
+  ENABLE_QUOTE_ONLY: string;
+  ENABLE_AUTOMATED_TRADING: string;
+  INTERNAL_CRON_SECRET?: string;
+}

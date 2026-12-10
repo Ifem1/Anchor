@@ -1,0 +1,10 @@
+{
+  "observedAt": "2026-12-09",
+  "status": "sanitized-live-spike",
+  "providers": {
+    "coingecko": { "httpStatus": 200, "endpointFamily": "onchain token", "credentialExposed": false },
+    "helius": { "httpStatus": 200, "method": "getVersion", "cluster": "mainnet-beta" },
+    "jupiter": { "httpStatus": 200, "endpoint": "swap/v2/order", "takerOmitted": true, "transactionBuilt": false },
+    "openai": { "httpStatus": 200, "endpoint": "v1/models", "modelListReturned": true }
+  }
+}
