@@ -48,6 +48,14 @@ describe("Anchor deterministic rule engine", () => {
     expect(selectBaseline(rule, current, [newer, exact], Date.parse("2026-12-09T12:30:00.000Z"))?.id).toBe("exact");
   });
 
+  it("selects a 168 hour baseline without a fixed candidate-count cutoff", () => {
+    const longRule = { ...rule, lookbackHours: 168, baselineToleranceMinutes: 60 };
+    const current = observation("long-current", 70, "2026-12-10T12:00:00.000Z");
+    const candidates = Array.from({ length: 220 }, (_, index) => observation("noise-" + index, 10 + index, new Date(Date.parse(current.observedAt) - (index + 1) * 30 * 60_000).toISOString()));
+    const exact = observation("long-exact", 100, "2026-12-03T12:00:00.000Z");
+    expect(selectBaseline(longRule, current, [...candidates, exact])?.id).toBe("long-exact");
+  });
+
   it("deduplicates by position, rule version and interval", () => {
     expect(incidentKey("p1", "r1", "window")).toBe("p1:r1:window");
   });

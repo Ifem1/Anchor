@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateRule, validateReport } from "@anchor/engine";
+import { classifyLiquidityMovement, evaluateRule, validateReport } from "@anchor/engine";
 import type { Observation, Rule } from "@anchor/schemas";
 
 const rule: Rule = { network: "mainnet-beta", mint: "Mint1111111111111111111111111111111111111111", metric: "selected_pool_liquidity_usd", poolIds: ["verified-pool"], lookbackHours: 24, baselineToleranceMinutes: 60, operator: "percent_change_below", thresholdPercent: -25, source: "coingecko_onchain_pool_snapshots", maxObservationAgeMinutes: 90, missingData: "UNKNOWN" };
@@ -19,5 +19,35 @@ describe("adversarial evidence validation", () => {
 
   it("keeps unavailable observations UNKNOWN", () => {
     expect(evaluateRule(rule, obs("current", null, "2026-12-10T12:00:00.000Z"), obs("baseline", 1000, "2026-12-09T12:00:00.000Z"), Date.parse("2026-12-10T12:30:00.000Z")).state).toBe("UNKNOWN");
+  });
+
+  it("rejects a numerically incorrect value or percentage even when evidence is cited", () => {
+    const baseline = obs("baseline", 1000, "2026-12-09T12:00:00.000Z");
+    const current = obs("current", 700, "2026-12-10T12:00:00.000Z");
+    const evidence = new Map([[baseline.id, baseline], [current.id, current]]);
+    expect(() => validateReport({
+      incidentId: "incident",
+      ruleState: "BREACHED",
+      finding: "supported",
+      observations: [baseline.id, current.id],
+      claims: [{ kind: "measurement", observationIds: [baseline.id, current.id], text: "Liquidity changed by -25%.", facts: [{ kind: "percent_change", fromObservationId: baseline.id, toObservationId: current.id, value: -25, unit: "%" }] }],
+      impactScope: "The monitored pool only.", uncertainty: [], suggestedReviewStep: "Review", followUpAt: null,
+    }, evidence, { incidentId: "incident", expectedState: "BREACHED", rule, current, baseline })).toThrow("Numeric fact");
+  });
+
+  it("rejects a mismatched incident or rule state", () => {
+    const baseline = obs("baseline", 1000, "2026-12-09T12:00:00.000Z");
+    const current = obs("current", 700, "2026-12-10T12:00:00.000Z");
+    const evidence = new Map([[baseline.id, baseline], [current.id, current]]);
+    const report = { incidentId: "other", ruleState: "MET", finding: "inconclusive", observations: [baseline.id, current.id], claims: [], impactScope: "The monitored pool only.", uncertainty: [], suggestedReviewStep: "Review", followUpAt: null };
+    expect(() => validateReport(report, evidence, { incidentId: "incident", expectedState: "BREACHED", rule, current, baseline })).toThrow();
+  });
+
+  it("does not infer a withdrawal from incomplete cross-pool coverage", () => {
+    const baseline = obs("baseline", 1000, "2026-12-09T12:00:00.000Z");
+    const current = { ...obs("current", 500, "2026-12-10T12:00:00.000Z"), context: { pools: [{ id: "verified-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: null, coverageStatus: "partial" as const, coveredPoolCount: 1, requestedPoolCount: 2 } };
+    const historical = { ...baseline, context: { pools: [{ id: "verified-pool", liquidityUsd: 1000, volume24hUsd: 1, tradeCount24h: 1 }, { id: "other-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: 1500, coverageStatus: "complete" as const, coveredPoolCount: 2, requestedPoolCount: 2 } };
+    expect(classifyLiquidityMovement(current, historical, "verified-pool")).toBe("unavailable");
+    expect(evaluateRule({ ...rule, metric: "cross_pool_liquidity_usd" }, current, historical, Date.parse("2026-12-10T12:30:00.000Z")).state).toBe("UNKNOWN");
   });
 });

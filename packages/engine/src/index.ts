@@ -7,6 +7,14 @@ export type RuleEvaluation = {
   reason: string;
 };
 
+export type ReportValidationContext = {
+  incidentId?: string;
+  expectedState?: RuleEvaluation["state"] | "PAUSED";
+  rule?: Rule;
+  current?: Observation | null;
+  baseline?: Observation | null;
+};
+
 export function selectBaseline(rule: Rule, current: Observation, candidates: Observation[], now = Date.now()): Observation | null {
   const currentObservedAt = Date.parse(current.observedAt);
   if (!Number.isFinite(currentObservedAt)) return null;
@@ -45,10 +53,40 @@ export function evaluateRule(rule: Rule, current: Observation | null, baseline: 
   if (current.metric !== rule.metric || baseline.metric !== rule.metric || current.mint !== rule.mint || baseline.mint !== rule.mint || current.poolId !== rule.poolIds[0] || baseline.poolId !== rule.poolIds[0]) {
     return { state: "UNKNOWN", changePct: null, reason: "Observation identity does not match the approved mint and pool." };
   }
+  if ((rule.metric === "cross_pool_liquidity_usd" || rule.metric === "selected_pool_share_pct") &&
+      (current.context?.coverageStatus !== "complete" || baseline.context?.coverageStatus !== "complete")) {
+    return { state: "UNKNOWN", changePct: null, reason: "Cross-pool evidence is incomplete; liquidity movement is unavailable rather than deteriorated." };
+  }
   const changePct = percentChange(current.value, baseline.value);
   if (changePct === null) return { state: "UNKNOWN", changePct: null, reason: "The baseline is missing, zero or not comparable." };
   const breached = rule.operator === "percent_change_below" ? changePct <= rule.thresholdPercent : changePct >= rule.thresholdPercent;
   return { state: breached ? "BREACHED" : "MET", changePct, reason: breached ? "The approved boundary was crossed." : "The approved boundary was not crossed." };
+}
+
+export type LiquidityMovement = "withdrawal" | "migration" | "unavailable" | "undetermined";
+
+/** Classify only the pools actually covered at both observations. Missing coverage is never treated as a zero. */
+export function classifyLiquidityMovement(current: Observation | null, baseline: Observation | null, selectedPoolId: string): LiquidityMovement {
+  if (!current?.context || !baseline?.context || current.context.coverageStatus !== "complete" || baseline.context.coverageStatus !== "complete") return "unavailable";
+  const currentById = new Map(current.context.pools.map((pool) => [pool.id, pool]));
+  const baselineById = new Map(baseline.context.pools.map((pool) => [pool.id, pool]));
+  if (!currentById.has(selectedPoolId) || !baselineById.has(selectedPoolId)) return "unavailable";
+  const selectedCurrent = currentById.get(selectedPoolId)?.liquidityUsd;
+  const selectedBaseline = baselineById.get(selectedPoolId)?.liquidityUsd;
+  if (selectedCurrent === null || selectedCurrent === undefined || selectedBaseline === null || selectedBaseline === undefined) return "unavailable";
+  const selectedDelta = selectedCurrent - selectedBaseline;
+  if (selectedDelta >= 0) return "undetermined";
+  let otherPoolGain = false;
+  for (const [poolId, currentPool] of currentById) {
+    if (poolId === selectedPoolId) continue;
+    const baselinePool = baselineById.get(poolId);
+    if (currentPool.liquidityUsd !== null && currentPool.liquidityUsd !== undefined && baselinePool?.liquidityUsd !== null && baselinePool?.liquidityUsd !== undefined && currentPool.liquidityUsd > baselinePool.liquidityUsd) otherPoolGain = true;
+  }
+  const currentTotal = current.context.totalLiquidityUsd;
+  const baselineTotal = baseline.context.totalLiquidityUsd;
+  if (otherPoolGain && currentTotal !== null && baselineTotal !== null && currentTotal >= baselineTotal * 0.9) return "migration";
+  if (currentTotal !== null && baselineTotal !== null && currentTotal < baselineTotal * 0.9) return "withdrawal";
+  return otherPoolGain ? "migration" : "undetermined";
 }
 
 export function incidentKey(positionId: string, ruleVersionId: string, windowStart: string): string {
@@ -64,8 +102,11 @@ export function validateProposal(input: unknown): RuleProposal {
   return RuleProposalSchema.parse(input);
 }
 
-export function validateReport(input: unknown, observations: Map<string, Observation>): Report {
+export function validateReport(input: unknown, observations: Map<string, Observation>, context: ReportValidationContext = {}): Report {
   const report = ReportSchema.parse(input);
+  if (context.incidentId && report.incidentId !== context.incidentId) throw new Error("Report incident identity does not match the persisted incident.");
+  if (context.expectedState && report.ruleState !== context.expectedState) throw new Error("Report rule state does not match the deterministic rule evaluation.");
+  if (context.expectedState === "UNKNOWN" && report.finding === "supported") throw new Error("Unsupported conclusion for UNKNOWN evidence.");
   if (report.observations.some((id) => !observations.has(id))) throw new Error("Report cites an unknown observation.");
   if (report.claims.some((claim) => claim.observationIds.some((id) => !report.observations.includes(id)))) throw new Error("Claim cites an observation outside the report evidence set.");
   for (const claim of report.claims) {
@@ -73,11 +114,40 @@ export function validateReport(input: unknown, observations: Map<string, Observa
       if (!observations.has(id)) throw new Error("Claim cites unknown observation " + id);
     }
   }
-  const numberPattern = /-?\\d+(?:\\.\\d+)?/g;
+  if (context.current && !report.observations.includes(context.current.id)) throw new Error("Report omits the current incident observation.");
+  if (context.baseline && !report.observations.includes(context.baseline.id)) throw new Error("Report omits the approved historical baseline.");
+  if (context.rule) {
+    for (const observationId of report.observations) {
+      const observation = observations.get(observationId);
+      if (!observation) continue;
+      if (observation.mint !== context.rule.mint || observation.metric !== context.rule.metric || observation.poolId !== context.rule.poolIds[0]) throw new Error("Report cites evidence outside the approved rule identity.");
+    }
+  }
+  const numberPattern = /-?\d+(?:\.\d+)?/g;
+  const closeEnough = (actual: number, expected: number): boolean => Math.abs(actual - expected) <= Math.max(0.000001, Math.abs(expected) * 0.0001);
   for (const claim of report.claims) {
     const figures = claim.text.match(numberPattern) ?? [];
-    if (figures.length && !claim.observationIds.some((id) => observations.get(id)?.value !== null)) {
-      throw new Error("Numeric claim is not linked to a measured observation.");
+    if (figures.length && claim.facts.length === 0) throw new Error("Numeric claim must include deterministic fact metadata.");
+    const claimFactValues: number[] = [];
+    for (const fact of claim.facts) {
+      let expected: number | null = null;
+      if (fact.kind === "value") {
+        if (!fact.observationId || !claim.observationIds.includes(fact.observationId)) throw new Error("Value fact is not linked to the claim evidence.");
+        const observation = observations.get(fact.observationId);
+        if (!observation || observation.value === null || observation.unit !== fact.unit) throw new Error("Value fact does not match a measured observation.");
+        expected = observation.value;
+      } else {
+        if (!fact.fromObservationId || !fact.toObservationId || !claim.observationIds.includes(fact.fromObservationId) || !claim.observationIds.includes(fact.toObservationId)) throw new Error("Percentage fact is not linked to both observations.");
+        const from = observations.get(fact.fromObservationId);
+        const to = observations.get(fact.toObservationId);
+        expected = percentChange(to?.value ?? null, from?.value ?? null);
+        if (expected === null || fact.unit !== "%") throw new Error("Percentage fact cannot be computed from the cited observations.");
+      }
+      if (expected === null || !closeEnough(fact.value, expected)) throw new Error("Numeric fact does not match the cited observation values.");
+      claimFactValues.push(fact.value);
+    }
+    if (figures.some((figure) => !claimFactValues.some((value) => closeEnough(Number(figure), value)))) {
+      throw new Error("Numeric claim contains a value that is not supported by its deterministic facts.");
     }
   }
   const nonClaimText = [report.impactScope, report.suggestedReviewStep, ...report.uncertainty];

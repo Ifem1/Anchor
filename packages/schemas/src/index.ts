@@ -35,14 +35,30 @@ export const ObservationSchema = z.object({
   context: z.object({
     pools: z.array(z.object({ id: z.string(), liquidityUsd: z.number().finite().nullable(), volume24hUsd: z.number().finite().nullable(), tradeCount24h: z.number().finite().nullable() })).max(20),
     totalLiquidityUsd: z.number().finite().nullable(),
+    knownLiquidityUsd: z.number().finite().nullable().optional(),
+    coverageStatus: z.enum(["complete", "partial", "unavailable"]).optional(),
+    coveredPoolCount: z.number().int().nonnegative().optional(),
+    requestedPoolCount: z.number().int().nonnegative().optional(),
+    missingPoolIds: z.array(z.string()).optional(),
   }).optional(),
 });
 export type Observation = z.infer<typeof ObservationSchema>;
+
+export const ClaimFactSchema = z.object({
+  kind: z.enum(["value", "percent_change"]),
+  observationId: z.string().optional(),
+  fromObservationId: z.string().optional(),
+  toObservationId: z.string().optional(),
+  value: z.number().finite(),
+  unit: z.string().min(1).max(32),
+});
+export type ClaimFact = z.infer<typeof ClaimFactSchema>;
 
 export const ClaimSchema = z.object({
   kind: z.enum(["measurement", "context", "limitation"]),
   observationIds: z.array(z.string()).min(1),
   text: z.string().min(1).max(500),
+  facts: z.array(ClaimFactSchema).max(8).default([]),
 });
 export type Claim = z.infer<typeof ClaimSchema>;
 

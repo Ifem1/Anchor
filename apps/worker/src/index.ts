@@ -1,6 +1,6 @@
 import { SOL_MINT, USDC_MINT, type NormalizedWalletToken } from "@anchor/adapters";
 import { deterministicReport, investigationSystemPrompt, validateInvestigation } from "@anchor/agent";
-import { evaluateRule, plainRule, selectBaseline } from "@anchor/engine";
+import { classifyLiquidityMovement, evaluateRule, plainRule, selectBaseline } from "@anchor/engine";
 import { RuleSchema, type Observation, type Quote, type Report, type Rule } from "@anchor/schemas";
 
 const APP_VERSION = "0.1.0";
@@ -35,6 +35,16 @@ class HttpError extends Error {
   }
 }
 
+class ProviderBudgetError extends Error {
+  provider: string;
+  constructor(provider: string) {
+    super(provider + " provider budget is exhausted or disabled");
+    this.provider = provider;
+  }
+}
+
+const providerInFlight = new Map<string, Promise<unknown>>();
+
 function response(data: unknown, status = 200, origin?: string, extra: HeadersInit = {}): Response {
   const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra });
   if (origin) {
@@ -65,9 +75,56 @@ async function sha256Hex(value: string): Promise<string> {
   return [...new Uint8Array(digest)].map((item) => item.toString(16).padStart(2, "0")).join("");
 }
 
-async function rateLimit(request: Request, env: Env, scope: string, limit: number, windowMs: number): Promise<boolean> {
+function providerLimit(env: Env, provider: string): number {
+  if (env.ZERO_BUDGET_MODE === "true") return 0;
+  const limits: Record<string, string | undefined> = {
+    coingecko: env.GLOBAL_COINGECKO_CALLS_PER_HOUR,
+    helius: env.GLOBAL_HELIUS_CALLS_PER_HOUR,
+    jupiter: env.GLOBAL_JUPITER_CALLS_PER_HOUR,
+    openai: env.GLOBAL_OPENAI_CALLS_PER_HOUR,
+  };
+  return Math.max(0, Number(limits[provider] || "0"));
+}
+
+async function reserveProviderBudget(env: Env, provider: string): Promise<void> {
+  const limit = providerLimit(env, provider);
+  const globalLimit = env.ZERO_BUDGET_MODE === "true" ? 0 : Math.max(0, Number(env.GLOBAL_PROVIDER_BUDGET_PER_HOUR || "0"));
+  if (limit <= 0 || globalLimit <= 0) throw new ProviderBudgetError(provider);
+  const windowStart = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+  const timestamp = nowIso();
+  const result = await env.DB.batch([
+    env.DB.prepare("INSERT INTO provider_budget_buckets (provider, window_start, count, updated_at) VALUES (?1, ?2, 1, ?3) ON CONFLICT(provider, window_start) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at WHERE count < ?4").bind(provider, windowStart, timestamp, limit),
+    env.DB.prepare("INSERT INTO provider_budget_buckets (provider, window_start, count, updated_at) VALUES ('global', ?1, 1, ?2) ON CONFLICT(provider, window_start) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at WHERE count < ?3").bind(windowStart, timestamp, globalLimit),
+  ]);
+  if (!result[0]?.meta.changes || !result[1]?.meta.changes) throw new ProviderBudgetError(provider);
+}
+
+async function cachedProvider<T>(env: Env, provider: string, cacheKey: string, loader: () => Promise<T>, ttlSeconds = Number(env.PROVIDER_CACHE_TTL_SECONDS || "30")): Promise<T> {
+  const hashed = provider + ":" + await sha256Hex(cacheKey);
+  const cached = await env.DB.prepare("SELECT response_json, expires_at FROM provider_cache WHERE cache_key = ?1").bind(hashed).first<{ response_json: string; expires_at: number }>();
+  if (cached && Number(cached.expires_at) > Date.now()) {
+    try { return JSON.parse(cached.response_json) as T; } catch { /* replace corrupt cache below */ }
+  }
+  const existing = providerInFlight.get(hashed);
+  if (existing) return await existing as T;
+  const promise = (async () => {
+    const secondRead = await env.DB.prepare("SELECT response_json, expires_at FROM provider_cache WHERE cache_key = ?1").bind(hashed).first<{ response_json: string; expires_at: number }>();
+    if (secondRead && Number(secondRead.expires_at) > Date.now()) return JSON.parse(secondRead.response_json) as T;
+    await reserveProviderBudget(env, provider);
+    const value = await loader();
+    const json = JSON.stringify(value);
+    if (json.length <= 512_000) {
+      await env.DB.prepare("INSERT OR REPLACE INTO provider_cache (cache_key, provider, response_json, expires_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(hashed, provider, json, Date.now() + Math.max(1, ttlSeconds) * 1000, nowIso()).run();
+    }
+    return value;
+  })();
+  providerInFlight.set(hashed, promise);
+  try { return await promise as T; } finally { providerInFlight.delete(hashed); }
+}
+
+async function rateLimit(request: Request, env: Env, scope: string, limit: number, windowMs: number, identity?: string): Promise<boolean> {
   const client = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous";
-  const bucketKey = await sha256Hex(scope + ":" + client + ":" + (env.SESSION_SECRET || "anchor-rate-limit"));
+  const bucketKey = await sha256Hex(scope + ":" + client + ":" + (identity || "") + ":" + (env.SESSION_SECRET || "anchor-rate-limit"));
   const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
   const result = await env.DB.prepare("INSERT INTO rate_limit_buckets (bucket_key, window_start, count, updated_at) VALUES (?1, ?2, 1, ?3) ON CONFLICT(bucket_key, window_start) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at WHERE count < ?4")
     .bind(bucketKey, windowStart, nowIso(), limit).run();
@@ -158,28 +215,32 @@ async function sessionUser(request: Request, env: Env): Promise<{ userId: string
 async function rpc<T>(env: Env, method: string, params: unknown[]): Promise<T> {
   const allowed = new Set(["getVersion", "getBalance", "getTokenAccountsByOwner", "getParsedAccountInfo", "getTransaction", "getSignaturesForAddress"]);
   if (!allowed.has(method)) throw new Error("RPC method is not allowlisted");
-  const endpoint = env.MAINNET_RPC_URL || "https://mainnet.helius-rpc.com/?api-key=" + env.HELIUS_API_KEY;
-  const result = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
-    signal: AbortSignal.timeout(15_000),
+  return cachedProvider(env, "helius", "rpc:" + method + ":" + JSON.stringify(params), async () => {
+    const endpoint = env.MAINNET_RPC_URL || "https://mainnet.helius-rpc.com/?api-key=" + env.HELIUS_API_KEY;
+    const result = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = await result.json() as { result?: T; error?: { message?: string } };
+    if (!result.ok || json.error) throw new Error("Solana RPC " + result.status + ": " + (json.error?.message || "request failed"));
+    return json.result as T;
   });
-  const json = await result.json() as { result?: T; error?: { message?: string } };
-  if (!result.ok || json.error) throw new Error("Solana RPC " + result.status + ": " + (json.error?.message || "request failed"));
-  return json.result as T;
 }
 
 async function coinGecko(env: Env, path: string): Promise<JsonRecord> {
   const base = (env.COINGECKO_BASE_URL || "https://pro-api.coingecko.com/api/v3").replace(/\/$/, "");
-  const result = await fetch(base + path, {
-    headers: { accept: "application/json", "x-cg-pro-api-key": env.COINGECKO_PRO_API_KEY },
-    signal: AbortSignal.timeout(15_000),
+  return cachedProvider(env, "coingecko", path, async () => {
+    const result = await fetch(base + path, {
+      headers: { accept: "application/json", "x-cg-pro-api-key": env.COINGECKO_PRO_API_KEY },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = await result.json() as unknown;
+    if (!result.ok) throw new Error("CoinGecko " + result.status);
+    if (!json || typeof json !== "object") throw new Error("CoinGecko returned invalid JSON");
+    return json as JsonRecord;
   });
-  const json = await result.json() as unknown;
-  if (!result.ok) throw new Error("CoinGecko " + result.status);
-  if (!json || typeof json !== "object") throw new Error("CoinGecko returned invalid JSON");
-  return json as JsonRecord;
 }
 
 function cgAttributes(json: JsonRecord): JsonRecord {
@@ -256,7 +317,11 @@ async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
       pools.push({ id: poolId, name: poolId, liquidityUsd: null, volume24hUsd: null, tradeCount24h: null, observedAt: nowIso(), source: "CoinGecko Onchain", error: poolError instanceof Error ? poolError.message : "unavailable" });
     }
   }
-  const totalLiquidityUsd = pools.reduce((sum, pool) => sum + (pool.liquidityUsd || 0), 0);
+  const requestedPoolCount = poolIds.length;
+  const coveredPools = pools.filter((pool) => pool.liquidityUsd !== null);
+  const missingPoolIds = pools.filter((pool) => pool.liquidityUsd === null).map((pool) => pool.id);
+  const coverageStatus = requestedPoolCount === 0 ? "unavailable" : coveredPools.length === requestedPoolCount ? "complete" : coveredPools.length ? "partial" : "unavailable";
+  const totalLiquidityUsd = coverageStatus === "complete" ? coveredPools.reduce((sum, pool) => sum + (pool.liquidityUsd || 0), 0) : null;
   return {
     mint,
     network: NETWORK,
@@ -272,8 +337,8 @@ async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
       marketCapUsd: numeric(tokenAttrs.market_cap_usd),
     },
     pools,
-    crossPool: { totalLiquidityUsd: totalLiquidityUsd || null, poolCount: pools.length, source: "CoinGecko top-pool relationship" },
-    coverage: pools.length ? "Top pools returned by the entitled endpoint; this is not total market liquidity." : "Pool coverage unavailable.",
+    crossPool: { totalLiquidityUsd, knownLiquidityUsd: coveredPools.reduce((sum, pool) => sum + (pool.liquidityUsd || 0), 0) || null, poolCount: pools.length, requestedPoolCount, coveredPoolCount: coveredPools.length, coverageStatus, missingPoolIds, source: "CoinGecko top-pool relationship; complete only for the returned tracked pool set" },
+    coverage: pools.length ? "CoinGecko top pools are tracked as an explicit set; incomplete pool responses are unavailable, not zero liquidity." : "Pool coverage unavailable.",
   };
 }
 
@@ -289,6 +354,7 @@ function marketMetricValue(rule: Rule, market: JsonRecord, pool: MarketPool | nu
   if (rule.metric === "pool_trade_count") return pool.tradeCount24h;
   const crossPool = market.crossPool && typeof market.crossPool === "object" && !Array.isArray(market.crossPool) ? market.crossPool as JsonRecord : {};
   const total = numeric(crossPool.totalLiquidityUsd);
+  if ((rule.metric === "cross_pool_liquidity_usd" || rule.metric === "selected_pool_share_pct") && crossPool.coverageStatus !== "complete") return null;
   if (rule.metric === "cross_pool_liquidity_usd") return total;
   return total && pool.liquidityUsd !== null ? (pool.liquidityUsd / total) * 100 : null;
 }
@@ -301,7 +367,15 @@ function marketContext(market: JsonRecord): Observation["context"] {
     tradeCount24h: numeric(pool.tradeCount24h),
   })) : [];
   const crossPool = market.crossPool && typeof market.crossPool === "object" && !Array.isArray(market.crossPool) ? market.crossPool as JsonRecord : {};
-  return { pools, totalLiquidityUsd: numeric(crossPool.totalLiquidityUsd) };
+  return {
+    pools,
+    totalLiquidityUsd: numeric(crossPool.totalLiquidityUsd),
+    knownLiquidityUsd: numeric(crossPool.knownLiquidityUsd),
+    coverageStatus: crossPool.coverageStatus === "complete" || crossPool.coverageStatus === "partial" || crossPool.coverageStatus === "unavailable" ? crossPool.coverageStatus : "unavailable",
+    coveredPoolCount: numeric(crossPool.coveredPoolCount) ?? undefined,
+    requestedPoolCount: numeric(crossPool.requestedPoolCount) ?? undefined,
+    missingPoolIds: Array.isArray(crossPool.missingPoolIds) ? crossPool.missingPoolIds.filter((item): item is string => typeof item === "string") : [],
+  };
 }
 
 function normalizeTokens(owner: string, tokenProgram: string, value: unknown): NormalizedWalletToken[] {
@@ -442,41 +516,45 @@ function quoteFromJson(inputMint: string, amount: string, json: JsonRecord, rece
 }
 
 async function jupiterQuote(env: Env, inputMint: string, amount: string): Promise<Quote> {
-  const receivedAt = nowIso();
-  const base = (env.JUPITER_BASE_URL || "https://api.jup.ag/swap/v2").replace(/\/$/, "");
-  const url = base + "/order?inputMint=" + encodeURIComponent(inputMint) + "&outputMint=" + encodeURIComponent(USDC_MINT) + "&amount=" + encodeURIComponent(amount);
-  const headers: HeadersInit = { accept: "application/json" };
-  if (env.JUPITER_API_KEY) headers["x-api-key"] = env.JUPITER_API_KEY;
-  const result = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
-  const json = await result.json() as unknown;
-  if (result.status === 404 || result.status === 400) return { id: id("quote"), inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputAmountRaw: null, outputDecimals: 6, receivedAt, router: null, priceImpactPct: null, routePlan: null, status: "no-route", message: "No supported route was returned; exit value is unknown." };
-  if (!result.ok || !json || typeof json !== "object") throw new Error("Jupiter " + result.status);
-  return quoteFromJson(inputMint, amount, json as JsonRecord, receivedAt);
+  return cachedProvider(env, "jupiter", "quote:" + inputMint + ":" + amount, async () => {
+    const receivedAt = nowIso();
+    const base = (env.JUPITER_BASE_URL || "https://api.jup.ag/swap/v2").replace(/\/$/, "");
+    const url = base + "/order?inputMint=" + encodeURIComponent(inputMint) + "&outputMint=" + encodeURIComponent(USDC_MINT) + "&amount=" + encodeURIComponent(amount);
+    const headers: HeadersInit = { accept: "application/json" };
+    if (env.JUPITER_API_KEY) headers["x-api-key"] = env.JUPITER_API_KEY;
+    const result = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    const json = await result.json() as unknown;
+    if (result.status === 404 || result.status === 400) return { id: id("quote"), inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputAmountRaw: null, outputDecimals: 6, receivedAt, router: null, priceImpactPct: null, routePlan: null, status: "no-route", message: "No supported route was returned; exit value is unknown." };
+    if (!result.ok || !json || typeof json !== "object") throw new Error("Jupiter " + result.status);
+    return quoteFromJson(inputMint, amount, json as JsonRecord, receivedAt);
+  }, 10);
 }
 
 async function openAiJson(env: Env, system: string, user: string): Promise<JsonRecord> {
-  const result = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer " + env.OPENAI_API_KEY },
-    body: JSON.stringify({
-      model: env.LLM_MODEL || "gpt-4o-mini",
-      temperature: 0,
-      max_tokens: 900,
-      response_format: { type: "json_object" },
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  const json = await result.json() as JsonRecord;
-  if (!result.ok) throw new Error("OpenAI " + result.status);
-  const choices = json.choices;
-  if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") throw new Error("OpenAI returned no choices");
-  const message = (choices[0] as JsonRecord).message;
-  const content = message && typeof message === "object" ? (message as JsonRecord).content : null;
-  if (typeof content !== "string") throw new Error("OpenAI returned no JSON content");
-  const parsed: unknown = JSON.parse(content);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("OpenAI output was not an object");
-  return parsed as JsonRecord;
+  return cachedProvider(env, "openai", "json:" + await sha256Hex(system + "\n" + user), async () => {
+    const result = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + env.OPENAI_API_KEY },
+      body: JSON.stringify({
+        model: env.LLM_MODEL || "gpt-4o-mini",
+        temperature: 0,
+        max_tokens: 900,
+        response_format: { type: "json_object" },
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const json = await result.json() as JsonRecord;
+    if (!result.ok) throw new Error("OpenAI " + result.status);
+    const choices = json.choices;
+    if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") throw new Error("OpenAI returned no choices");
+    const message = (choices[0] as JsonRecord).message;
+    const content = message && typeof message === "object" ? (message as JsonRecord).content : null;
+    if (typeof content !== "string") throw new Error("OpenAI returned no JSON content");
+    const parsed: unknown = JSON.parse(content);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("OpenAI output was not an object");
+    return parsed as JsonRecord;
+  }, 300);
 }
 
 function isSameOrigin(request: Request, env: Env): boolean {
@@ -506,25 +584,41 @@ async function runAgentTools(env: Env, position: JsonRecord, rule: Rule, observa
       return { error: message };
     }
   };
-  results.get_position = await execute("get_position", { positionId: String(position.id) }, async () => {
+  const hasPoolContext = observations.some((item) => (item.context?.pools.length || 0) > 1);
+  const plan: Array<{ name: string; reason: string }> = [
+    { name: "get_market_snapshots", reason: "Every conclusion starts from persisted CoinGecko observations." },
+    { name: "get_rule_context", reason: "The approved rule and exact pool identity must remain visible to the investigator." },
+  ];
+  if (rule.metric === "cross_pool_liquidity_usd" || rule.metric === "selected_pool_share_pct" || hasPoolContext) plan.push({ name: "get_pool_events", reason: "Multiple tracked pools or a cross-pool metric makes migration/withdrawal classification relevant." });
+  if (typeof position.wallet_address === "string" && position.wallet_address) plan.push({ name: "get_position", reason: "A wallet-scoped position can establish genuine Solana exposure." });
+  if (plan.some((item) => item.name === "get_position") && rule.metric !== "pool_trade_count") plan.push({ name: "get_size_quote", reason: "A current wallet balance makes an amount-specific Jupiter quote useful as supporting exit evidence." });
+  if (typeof position.signature === "string" && position.signature) plan.push({ name: "get_transaction", reason: "A saved transaction signature is available for wallet-specific reconciliation." });
+  results.toolPlan = plan;
+  const positionResult = async (): Promise<JsonRecord> => {
     const wallet = await walletSnapshot(env, String(position.wallet_address));
     const token = (wallet.tokens as NormalizedWalletToken[]).find((item) => item.mint === String(position.mint));
     return { position, wallet: { address: wallet.address, slot: wallet.slot, sol: wallet.sol, token: token || null, coverage: wallet.coverage } };
-  }) as JsonRecord;
-  results.get_rule_context = await execute("get_rule_context", { ruleVersionId: rule.poolIds[0], metric: rule.metric }, async () => ({ approvedRule: rule, plainEnglish: plainRule(rule) })) as JsonRecord;
-  results.get_market_snapshots = await execute("get_market_snapshots", { observationIds: observations.map((item) => item.id) }, async () => ({ observations })) as JsonRecord;
-  results.get_pool_events = await execute("get_pool_events", { mint: rule.mint, poolId: rule.poolIds[0] }, async () => {
-    const current = observations[observations.length - 1]?.context;
-    const baseline = observations[0]?.context;
-    const currentPools = current?.pools || [];
-    const baselinePools = baseline?.pools || [];
-    const baselineById = new Map(baselinePools.map((item) => [item.id, item]));
-    return { currentObservationId: observations[observations.length - 1]?.id, baselineObservationId: observations[0]?.id, migrations: currentPools.map((pool) => ({ poolId: pool.id, currentLiquidityUsd: pool.liquidityUsd, baselineLiquidityUsd: baselineById.get(pool.id)?.liquidityUsd ?? null, currentSharePct: current?.totalLiquidityUsd && pool.liquidityUsd !== null ? pool.liquidityUsd / current.totalLiquidityUsd * 100 : null })) };
-  }) as JsonRecord;
-  const positionResult = results.get_position as JsonRecord;
-  const walletResult = positionResult.wallet as JsonRecord | undefined;
-  const token = walletResult?.token as NormalizedWalletToken | null | undefined;
-  results.get_size_quote = await execute("get_size_quote", { mint: rule.mint, amountRaw: token?.rawAmount || null }, async () => token ? jupiterQuote(env, rule.mint, token.rawAmount) : { status: "unavailable", message: "The current wallet snapshot did not contain the monitored mint; exit value remains unknown." });
+  };
+  for (const item of plan) {
+    if (item.name === "get_market_snapshots") results.get_market_snapshots = await execute(item.name, { observationIds: observations.map((observation) => observation.id) }, async () => ({ observations })) as JsonRecord;
+    if (item.name === "get_rule_context") results.get_rule_context = await execute(item.name, { metric: rule.metric, poolIds: rule.poolIds }, async () => ({ approvedRule: rule, plainEnglish: plainRule(rule) })) as JsonRecord;
+    if (item.name === "get_position") results.get_position = await execute(item.name, { positionId: String(position.id), walletAddress: String(position.wallet_address) }, positionResult) as JsonRecord;
+    if (item.name === "get_pool_events") results.get_pool_events = await execute(item.name, { mint: rule.mint, poolIds: rule.poolIds }, async () => {
+      const current = observations[observations.length - 1];
+      const baseline = observations[0];
+      const currentPools = current?.context?.pools || [];
+      const baselinePools = baseline?.context?.pools || [];
+      const baselineById = new Map(baselinePools.map((pool) => [pool.id, pool]));
+      return { currentObservationId: current?.id, baselineObservationId: baseline?.id, coverageStatus: current?.context?.coverageStatus || "unavailable", migrationClass: classifyLiquidityMovement(current || null, baseline || null, rule.poolIds[0]), migrations: currentPools.map((pool) => ({ poolId: pool.id, currentLiquidityUsd: pool.liquidityUsd, baselineLiquidityUsd: baselineById.get(pool.id)?.liquidityUsd ?? null, currentSharePct: current?.context?.totalLiquidityUsd && pool.liquidityUsd !== null ? pool.liquidityUsd / current.context.totalLiquidityUsd * 100 : null })) };
+    }) as JsonRecord;
+    if (item.name === "get_size_quote") {
+      const walletResult = results.get_position as JsonRecord | undefined;
+      const wallet = walletResult?.wallet as JsonRecord | undefined;
+      const token = wallet?.token as NormalizedWalletToken | null | undefined;
+      results.get_size_quote = await execute(item.name, { mint: rule.mint, amountRaw: token?.rawAmount || null }, async () => token ? jupiterQuote(env, rule.mint, token.rawAmount) : { status: "unavailable", message: "The current wallet snapshot did not contain the monitored mint; exit value remains unknown." });
+    }
+    if (item.name === "get_transaction") results.get_transaction = await execute(item.name, { signature: String(position.signature), owner: String(position.wallet_address) }, async () => transactionAudit(env, String(position.signature), String(position.wallet_address)));
+  }
   return { calls, results };
 }
 
@@ -536,7 +630,7 @@ async function health(env: Env): Promise<JsonRecord> {
     openai: Boolean(env.OPENAI_API_KEY),
     database: Boolean(env.DB),
   };
-  return { service: "anchor-api", version: APP_VERSION, network: NETWORK, readOnly: true, quoteOnly: true, automatedTrading: false, configured, analystAccessSunset: "2026-12-31", checkedAt: nowIso() };
+  return { service: "anchor-api", version: APP_VERSION, network: NETWORK, readOnly: true, quoteOnly: true, automatedTrading: false, configured, budgets: { globalPerHour: Number(env.GLOBAL_PROVIDER_BUDGET_PER_HOUR || "0"), coingeckoPerHour: providerLimit(env, "coingecko"), heliusPerHour: providerLimit(env, "helius"), jupiterPerHour: providerLimit(env, "jupiter"), openaiPerHour: providerLimit(env, "openai"), zeroBudgetSafeguard: env.ZERO_BUDGET_MODE === "true" }, analystAccessSunset: "2026-12-31", checkedAt: nowIso() };
 }
 
 async function handleChallenge({ request, env }: RequestContext, origin?: string): Promise<Response> {
@@ -698,6 +792,7 @@ async function handlePositionCreate({ request, env }: RequestContext, origin?: s
 async function handlePropose({ request, env }: RequestContext, positionId: string, origin?: string): Promise<Response> {
   const session = await sessionUser(request, env);
   if (!session) return error("A verified wallet session is required.", 401, origin);
+  if (!await rateLimit(request, env, "proposal", Number(env.PROPOSAL_LIMIT_PER_HOUR || "3"), 3_600_000, session.userId)) return error("Proposal limit reached for this authenticated account. Try again later.", 429, origin);
   const position = await env.DB.prepare("SELECT id, mint, user_id FROM watched_positions WHERE id = ?1 AND user_id = ?2").bind(positionId, session.userId).first<{ id: string; mint: string; user_id: string }>();
   if (!position) return error("Position not found.", 404, origin);
   const body = await bodyJson(request);
@@ -724,7 +819,7 @@ async function handleApprove({ request, env }: RequestContext, ruleId: string, o
   let parsed: unknown;
   try { parsed = JSON.parse(String(draft.definition_json)); RuleSchema.parse(parsed); } catch { return error("The rule draft failed schema validation and cannot be approved.", 422, origin); }
   const now = nowIso();
-  const changed = await env.DB.prepare("UPDATE rule_versions SET status = 'approved', approved_at = ?1 WHERE id = ?2 AND status = 'draft'").bind(now, ruleId).run();
+  const changed = await env.DB.prepare("UPDATE rule_versions SET status = 'approved', approved_at = ?1, next_check_at = ?1, recovery_state = 'idle' WHERE id = ?2 AND status = 'draft'").bind(now, ruleId).run();
   if (!changed.meta.changes) return error("Rule is no longer a draft.", 409, origin);
   await addTimeline(env, String(draft.position_id), "rule_approved", "Monitoring approved: " + plainRule(parsed as Rule), [], { ruleVersionId: ruleId, rule: parsed });
   return response({ approved: true, ruleVersionId: ruleId, approvedAt: now }, 200, origin);
@@ -741,7 +836,7 @@ async function handleRulePatch({ request, env }: RequestContext, ruleId: string,
   if (!row) return error("Rule not found.", 404, origin);
   const now = nowIso();
   await env.DB.batch([
-    env.DB.prepare("UPDATE rule_versions SET status = ?1 WHERE id = ?2").bind(status, ruleId),
+    env.DB.prepare("UPDATE rule_versions SET status = ?1, next_check_at = CASE WHEN ?1 = 'approved' THEN ?2 ELSE NULL END, lease_holder = NULL, lease_expires_at = NULL WHERE id = ?3").bind(status, nowIso(), ruleId),
     env.DB.prepare("INSERT INTO audit_events (id, user_id, action, target_type, target_id, created_at, metadata_json) VALUES (?1, ?2, ?3, 'rule', ?4, ?5, ?6)").bind(id("audit"), session.userId, action, ruleId, now, JSON.stringify({ status })),
   ]);
   await addTimeline(env, row.position_id, "rule_" + action, "Rule " + action + " by the wallet owner.", [], { ruleId, status });
@@ -877,7 +972,7 @@ async function storeObservation(env: Env, positionId: string, observation: Obser
     .bind(observation.id, positionId, observation.source, observation.metric, observation.mint, observation.poolId, observation.value, observation.unit, observation.observedAt, observation.receivedAt, observation.provenance, observation.status, JSON.stringify(observation)).run();
 }
 
-async function investigate(env: Env, incidentId: string, position: JsonRecord, rule: Rule, observations: Observation[], trigger: string): Promise<{ report: Report; runId: string; model: string; validated: boolean; toolCalls: AgentToolCall[] }> {
+async function investigate(env: Env, incidentId: string, position: JsonRecord, rule: Rule, observations: Observation[], trigger: string, expectedState: "MET" | "BREACHED" | "UNKNOWN" = "BREACHED"): Promise<{ report: Report; runId: string; model: string; validated: boolean; toolCalls: AgentToolCall[] }> {
   const runId = id("run");
   const startedAt = nowIso();
   const model = env.LLM_MODEL || "gpt-4o-mini";
@@ -888,15 +983,15 @@ async function investigate(env: Env, incidentId: string, position: JsonRecord, r
   const input = JSON.stringify({ incidentId, approvedRule: rule, observations, toolResults: toolRun.results, instruction: "Use only these tool results. Numeric claims must cite the supplied observation IDs. Do not claim causality, ownership or execution." });
   try {
     const generated = await openAiJson(env, investigationSystemPrompt(), input);
-    report = validateInvestigation(generated, observations);
+    report = validateInvestigation(generated, observations, { incidentId, expectedState, rule, current: observations[observations.length - 1] || null, baseline: observations.length > 1 ? observations[0] : null });
     status = "validated";
     validation = { ok: true, mode: "openai", schemaVersion: "anchor.report.v1" };
   } catch (cause) {
-    report = deterministicReport(incidentId, rule, "BREACHED", observations, ["OpenAI investigation unavailable or output failed validation.", "The cited market change does not establish causality, ownership or execution."]);
+    report = deterministicReport(incidentId, rule, expectedState, observations, ["OpenAI investigation unavailable or output failed validation.", "The cited market change does not establish causality, ownership or execution."]);
     validation = { ok: false, mode: "deterministic-fallback", reason: cause instanceof Error ? cause.message : "unknown" };
   }
-  await env.DB.prepare("INSERT INTO investigation_runs (id, incident_id, trigger, status, tool_trace_json, report_json, validation_json, model, started_at, completed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
-    .bind(runId, incidentId, trigger, status, JSON.stringify({ calls: toolRun.calls, observationIds: observations.map((item) => item.id) }), JSON.stringify(report), JSON.stringify(validation), model, startedAt, nowIso()).run();
+  await env.DB.prepare("INSERT INTO investigation_runs (id, incident_id, trigger, status, tool_trace_json, report_json, validation_json, model, started_at, completed_at, attempt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, COALESCE((SELECT MAX(attempt) + 1 FROM investigation_runs WHERE incident_id = ?2), 1))")
+    .bind(runId, incidentId, trigger, status, JSON.stringify({ plan: toolRun.results.toolPlan, calls: toolRun.calls, observationIds: observations.map((item) => item.id) }), JSON.stringify(report), JSON.stringify(validation), model, startedAt, nowIso()).run();
   for (const [index, claim] of report.claims.entries()) {
     for (const observationId of claim.observationIds) {
       await env.DB.prepare("INSERT INTO claim_evidence (id, run_id, claim_index, observation_id) VALUES (?1, ?2, ?3, ?4)").bind(id("claim"), runId, index, observationId).run();
@@ -914,24 +1009,33 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
   const holder = id("lease");
   const startedAt = nowIso();
   await env.DB.prepare("INSERT INTO scheduler_runs (id, trigger, status, started_at, heartbeat_at) VALUES (?1, ?2, 'running', ?3, ?3)").bind(runId, trigger, startedAt).run();
-  const leaseUntil = new Date(Date.now() + 50_000).toISOString();
+  const leaseUntil = new Date(Date.now() + 45_000).toISOString();
   const lease = await env.DB.prepare("INSERT INTO scheduler_leases (name, holder, expires_at, acquired_at) VALUES ('global', ?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at, acquired_at = excluded.acquired_at WHERE scheduler_leases.expires_at < ?3")
     .bind(holder, leaseUntil, startedAt).run();
   if (!lease.meta.changes) {
     await env.DB.prepare("UPDATE scheduler_runs SET status = 'skipped', completed_at = ?1, heartbeat_at = ?1 WHERE id = ?2").bind(nowIso(), runId).run();
     return { runId, trigger, status: "skipped", reason: "another scheduler lease is active", at: startedAt };
   }
-  const rows = await env.DB.prepare("SELECT p.id, p.user_id, p.wallet_address, p.mint, p.label, p.status, r.id as rule_id, r.definition_json FROM watched_positions p JOIN rule_versions r ON r.position_id = p.id AND r.status = 'approved' WHERE p.status = 'active' AND (p.next_check_at IS NULL OR p.next_check_at <= ?1) ORDER BY p.next_check_at LIMIT 10").bind(startedAt).all();
+  const rows = await env.DB.prepare("SELECT p.id, p.user_id, p.wallet_address, p.mint, p.label, p.status, r.id as rule_id, r.definition_json, r.next_check_at FROM watched_positions p JOIN rule_versions r ON r.position_id = p.id AND r.status = 'approved' WHERE p.status = 'active' AND (r.next_check_at IS NULL OR r.next_check_at <= ?1) ORDER BY r.next_check_at LIMIT 20").bind(startedAt).all();
   let completed = 0;
   let breached = 0;
   const failures: string[] = [];
+  const renew = async (): Promise<void> => {
+    const heartbeat = nowIso();
+    await env.DB.prepare("UPDATE scheduler_leases SET expires_at = ?1 WHERE name = 'global' AND holder = ?2 AND expires_at > ?3").bind(new Date(Date.now() + 45_000).toISOString(), holder, heartbeat).run();
+    await env.DB.prepare("UPDATE scheduler_runs SET heartbeat_at = ?1 WHERE id = ?2").bind(heartbeat, runId).run();
+  };
   try {
     for (const row of rows.results || []) {
       const positionId = String(row.id);
+      const ruleId = String(row.rule_id);
       const rule = RuleSchema.parse(JSON.parse(String(row.definition_json)));
       const attempt = nowIso();
+      const claimed = await env.DB.prepare("UPDATE rule_versions SET lease_holder = ?1, lease_expires_at = ?2, last_attempted_at = ?3 WHERE id = ?4 AND status = 'approved' AND (lease_expires_at IS NULL OR lease_expires_at < ?3)").bind(holder, new Date(Date.now() + 45_000).toISOString(), attempt, ruleId).run();
+      if (!claimed.meta.changes) continue;
       await env.DB.prepare("UPDATE watched_positions SET last_attempted_at = ?1 WHERE id = ?2").bind(attempt, positionId).run();
       try {
+        await renew();
         const market = await marketSummary(env, rule.mint);
         const pool = poolForRule(market, rule.poolIds[0]);
         const value = marketMetricValue(rule, market, pool);
@@ -943,8 +1047,12 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
           status: value === null ? "unavailable" : "live", context: marketContext(market),
         };
         await storeObservation(env, positionId, current);
-        const previousRows = await env.DB.prepare("SELECT raw_json FROM observations WHERE position_id = ?1 AND metric = ?2 AND pool_id = ?3 AND id != ?4 ORDER BY observed_at DESC LIMIT 100")
-          .bind(positionId, rule.metric, rule.poolIds[0], current.id).all();
+        const targetAt = new Date(Date.parse(current.observedAt) - rule.lookbackHours * 3_600_000);
+        const toleranceMs = (rule.baselineToleranceMinutes || 120) * 60_000;
+        const lowerAt = new Date(targetAt.getTime() - toleranceMs).toISOString();
+        const upperAt = new Date(targetAt.getTime() + toleranceMs).toISOString();
+        const previousRows = await env.DB.prepare("SELECT raw_json FROM observations WHERE position_id = ?1 AND metric = ?2 AND pool_id = ?3 AND id != ?4 AND status != 'unavailable' AND observed_at BETWEEN ?5 AND ?6 ORDER BY ABS(julianday(observed_at) - julianday(?7)) ASC")
+          .bind(positionId, rule.metric, rule.poolIds[0], current.id, lowerAt, upperAt, targetAt.toISOString()).all();
         const candidates = (previousRows.results || []).flatMap((item) => { try { return [JSON.parse(String(item.raw_json)) as Observation]; } catch { return []; } });
         const previous = selectBaseline(rule, current, candidates, Date.parse(attempt));
         const evaluation = evaluateRule(rule, current, previous, Date.parse(attempt));
@@ -952,26 +1060,68 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
         const dedupeKey = positionId + ":" + String(row.rule_id) + ":" + windowStart;
         if (evaluation.state === "BREACHED") {
           breached++;
-          const existing = await env.DB.prepare("SELECT id, state FROM incidents WHERE dedupe_key = ?1").bind(dedupeKey).first<{ id: string; state: string }>();
+          const existing = await env.DB.prepare("SELECT id, state, investigation_state FROM incidents WHERE dedupe_key = ?1").bind(dedupeKey).first<{ id: string; state: string; investigation_state: string }>();
           const incidentId = existing?.id || id("incident");
           const firstOccurrence = !existing || existing.state === "resolved";
-          await env.DB.prepare("INSERT INTO incidents (id, position_id, rule_version_id, dedupe_key, state, first_triggered_at, last_updated_at) VALUES (?1, ?2, ?3, ?4, 'open', ?5, ?5) ON CONFLICT(dedupe_key) DO UPDATE SET state = 'open', last_updated_at = excluded.last_updated_at")
-            .bind(incidentId, positionId, String(row.rule_id), dedupeKey, attempt).run();
+          const observations = previous ? [previous, current] : [current];
+          const evaluationJson = JSON.stringify({ observationIds: observations.map((item) => item.id), observations, changePct: evaluation.changePct, ruleState: evaluation.state });
+          const incidentStatements = [
+            env.DB.prepare("INSERT INTO incidents (id, position_id, rule_version_id, dedupe_key, state, first_triggered_at, last_updated_at, investigation_state, last_evaluation_json, recovery_at) VALUES (?1, ?2, ?3, ?4, 'open', ?5, ?5, 'pending', ?6, ?5) ON CONFLICT(dedupe_key) DO UPDATE SET state = 'open', last_updated_at = excluded.last_updated_at, last_evaluation_json = excluded.last_evaluation_json, investigation_state = CASE WHEN incidents.investigation_state = 'completed' AND incidents.state != 'resolved' THEN incidents.investigation_state ELSE 'pending' END, recovery_at = excluded.recovery_at").bind(incidentId, positionId, ruleId, dedupeKey, attempt, evaluationJson),
+          ];
           if (firstOccurrence) {
-            await env.DB.prepare("INSERT INTO notifications (id, user_id, incident_id, kind, created_at) VALUES (?1, ?2, ?3, 'incident', ?4)").bind(id("notification"), String(row.user_id), incidentId, attempt).run();
-            await addTimeline(env, positionId, "condition_triggered", "CoinGecko evidence crossed the approved boundary: " + evaluation.reason, [current.id], { observation: current, baseline: previous, changePct: evaluation.changePct, ruleState: evaluation.state });
-            const observations = previous ? [previous, current] : [current];
-            const investigation = await investigate(env, incidentId, row as JsonRecord, rule, observations, trigger);
-            await addTimeline(env, positionId, "agent_investigated", investigation.validated ? "OpenAI report validated against persisted observations and executed tool traces." : "Deterministic fact-only alert published; investigation pending.", observations.map((item) => item.id), { incidentId, runId: investigation.runId, report: investigation.report, model: investigation.model, toolCalls: investigation.toolCalls });
+            incidentStatements.push(env.DB.prepare("INSERT INTO notifications (id, user_id, incident_id, kind, created_at) VALUES (?1, ?2, ?3, 'incident', ?4)").bind(id("notification"), String(row.user_id), incidentId, attempt));
+            incidentStatements.push(env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'condition_triggered', ?3, ?4, ?5, ?6)").bind(id("event"), positionId, attempt, "CoinGecko evidence crossed the approved boundary: " + evaluation.reason, JSON.stringify([current.id]), JSON.stringify({ observation: current, baseline: previous, changePct: evaluation.changePct, ruleState: evaluation.state, evidenceMode: "live" })));
+          }
+          await env.DB.batch(incidentStatements);
+          if (firstOccurrence || existing?.investigation_state === "failed" || existing?.investigation_state === "pending") {
+            try {
+              const investigation = await investigate(env, incidentId, row as JsonRecord, rule, observations, trigger, evaluation.state);
+              await env.DB.batch([
+                env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, last_updated_at = ?2 WHERE id = ?3").bind(investigation.runId, nowIso(), incidentId),
+                env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigated', ?3, ?4, ?5, ?6)").bind(id("event"), positionId, nowIso(), investigation.validated ? "OpenAI report validated against persisted observations and executed adaptive tool traces." : "Deterministic fact-only report persisted after validation fallback.", JSON.stringify(observations.map((item) => item.id)), JSON.stringify({ incidentId, runId: investigation.runId, report: investigation.report, model: investigation.model, toolCalls: investigation.toolCalls, evidenceMode: "live" })),
+              ]);
+            } catch (cause) {
+              const recoveryAt = new Date(Date.now() + 10 * 60_000).toISOString();
+              await env.DB.batch([
+                env.DB.prepare("UPDATE incidents SET investigation_state = 'failed', recovery_at = ?1, last_updated_at = ?2 WHERE id = ?3").bind(recoveryAt, nowIso(), incidentId),
+                env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigation_failed', ?3, 'Investigation will be retried by the unattended scheduler.', ?4, ?5)").bind(id("event"), positionId, nowIso(), JSON.stringify(observations.map((item) => item.id)), JSON.stringify({ incidentId, error: cause instanceof Error ? cause.message : "unknown", recoveryAt, evidenceMode: "live" })),
+              ]);
+            }
           }
         }
-        await env.DB.prepare("UPDATE watched_positions SET last_success_at = ?1, next_check_at = ?2, updated_at = ?1 WHERE id = ?3").bind(attempt, new Date(Date.now() + Number(env.DEFAULT_MONITOR_INTERVAL_MINUTES || "30") * 60_000).toISOString(), positionId).run();
+        const nextCheck = new Date(Date.now() + Number(env.DEFAULT_MONITOR_INTERVAL_MINUTES || "30") * 60_000).toISOString();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE rule_versions SET last_success_at = ?1, next_check_at = ?2, failure_count = 0, recovery_state = 'idle', lease_holder = NULL, lease_expires_at = NULL WHERE id = ?3 AND lease_holder = ?4").bind(attempt, nextCheck, ruleId, holder),
+          env.DB.prepare("UPDATE watched_positions SET last_success_at = ?1, next_check_at = CASE WHEN next_check_at IS NULL OR next_check_at > ?2 THEN ?2 ELSE next_check_at END, updated_at = ?1 WHERE id = ?3").bind(attempt, nextCheck, positionId),
+        ]);
         completed++;
       } catch (cause) {
-        failures.push(positionId + ": " + (cause instanceof Error ? cause.message : "unknown"));
-        await env.DB.prepare("UPDATE watched_positions SET next_check_at = ?1, updated_at = ?2 WHERE id = ?3").bind(new Date(Date.now() + 10 * 60_000).toISOString(), attempt, positionId).run();
+        failures.push(ruleId + ": " + (cause instanceof Error ? cause.message : "unknown"));
+        const retryAt = new Date(Date.now() + 10 * 60_000).toISOString();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE rule_versions SET next_check_at = ?1, failure_count = failure_count + 1, recovery_state = 'retrying', lease_holder = NULL, lease_expires_at = NULL WHERE id = ?2 AND lease_holder = ?3").bind(retryAt, ruleId, holder),
+          env.DB.prepare("UPDATE watched_positions SET next_check_at = ?1, updated_at = ?2 WHERE id = ?3").bind(retryAt, attempt, positionId),
+        ]);
       }
-      await env.DB.prepare("UPDATE scheduler_runs SET heartbeat_at = ?1 WHERE id = ?2").bind(nowIso(), runId).run();
+      await renew();
+    }
+    const recoveryRows = await env.DB.prepare("SELECT i.id as incident_id, i.position_id, i.rule_version_id, i.last_evaluation_json, p.wallet_address, p.mint, p.label, r.definition_json FROM incidents i JOIN watched_positions p ON p.id = i.position_id JOIN rule_versions r ON r.id = i.rule_version_id WHERE p.status = 'active' AND i.investigation_state IN ('pending', 'failed') AND (i.recovery_at IS NULL OR i.recovery_at <= ?1) LIMIT 20").bind(startedAt).all();
+    for (const row of recoveryRows.results || []) {
+      try {
+        const evaluation = JSON.parse(String(row.last_evaluation_json || "{}")) as JsonRecord;
+        const storedObservations = Array.isArray(evaluation.observations) ? evaluation.observations as Observation[] : [];
+        const recoveryRule = RuleSchema.parse(JSON.parse(String(row.definition_json)));
+        if (!storedObservations.length) throw new Error("No persisted evidence remains for recovery.");
+        const recovery = await investigate(env, String(row.incident_id), row as JsonRecord, recoveryRule, storedObservations, "scheduler-recovery", evaluation.ruleState === "MET" || evaluation.ruleState === "UNKNOWN" ? evaluation.ruleState : "BREACHED");
+        await env.DB.batch([
+          env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, last_updated_at = ?2 WHERE id = ?3").bind(recovery.runId, nowIso(), String(row.incident_id)),
+          env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigated', ?3, 'Recovered investigation completed from persisted evidence.', ?4, ?5)").bind(id("event"), String(row.position_id), nowIso(), JSON.stringify(storedObservations.map((item) => item.id)), JSON.stringify({ incidentId: row.incident_id, runId: recovery.runId, report: recovery.report, evidenceMode: "live-recovery" })),
+        ]);
+      } catch (cause) {
+        await env.DB.prepare("UPDATE incidents SET recovery_at = ?1, last_updated_at = ?2 WHERE id = ?3").bind(new Date(Date.now() + 10 * 60_000).toISOString(), nowIso(), String(row.incident_id)).run();
+        failures.push(String(row.incident_id) + ": recovery " + (cause instanceof Error ? cause.message : "unknown"));
+      }
+      await renew();
     }
   } finally {
     const completedAt = nowIso();

@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:d1
+      - run: npm run test:scheduler
       - run: npm run check:read-only
       - run: npm run build
       - run: npx playwright install --with-deps chromium
