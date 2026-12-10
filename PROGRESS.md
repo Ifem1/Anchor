@@ -28,3 +28,10 @@ Updated 2026-12-10 UTC.
 ## Status language
 
 “Live” means an actual provider response or deployed run with a timestamped evidence record. “Replay” means a deterministic fixture. “Unavailable” means the underlying provider or entitlement was not verified; it is never rendered as zero or safe.
+
+## Final UI refinement boundary — 2026-12-10 UTC
+
+- Commit `94b97ca3d5946141ffa275ca245d92dd6049965c` redesigns the public console around the Decision Timeline and exposes persisted evaluation provenance, scheduler/evaluation separation, agent traces, notification state, CoinGecko attribution and stale Jupiter quote handling.
+- The fresh Next.js build, local D1 migration/schema contract, lint, typecheck, unit/adversarial/replay suite, scheduler lease contract, read-only guard, fresh-build replay, desktop public exploration and desktop/mobile signed-session browser checks passed. Current screenshots are in `evidence/screenshots/` and the exact boundary is in `evidence/final-ui-verification.json`.
+- Vercel production is READY on the corrected UI commit. The Worker still returns `404` for the new notifications route, proving that the additive Worker/D1 rollout has not yet been observed live. The Cloudflare connector returned an internal control-plane error and Wrangler has no authenticated token in this environment, so the Worker upload and migration `0005_evaluation_quote_provenance.sql` remain pending.
+- This is a deliberate non-completion state: local implementation evidence and the redesigned Vercel experience are not being represented as a completed live backend deployment.

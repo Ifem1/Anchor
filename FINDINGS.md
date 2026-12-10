@@ -54,3 +54,9 @@ The corrected production journey and the Cron evidence are recorded in `evidence
 - No wallet custody, transaction construction, /execute, /submit, sendTransaction or private-key parsing exists in production code.
 - The frontend includes a labeled comparative replay path so the interaction remains demonstrable without funding a wallet or waiting for a market breach, while live pages remain live-only.
 - `evidence/comparison.json` is the comparative decision artifact: it keeps ordinary alerts as a threshold-only control and shows Anchor's materially different outputs—thesis-specific state, exact evidence, explicit uncertainty, wallet exposure and quote-only review—using labeled replay cases.
+
+## Final UI refinement verification boundary — 2026-12-10 UTC
+
+- The redesigned console is in main at `94b97ca3d5946141ffa275ca245d92dd6049965c`. It exposes the persisted MET/BREACHED/UNKNOWN evaluation record, historical/current values, coverage and observation references; separates scheduler status from financial evaluation; shows baseline-building/cadence semantics; surfaces bounded agent activity and evidence refs; links CoinGecko attribution; and binds the quote UI to the wallet and expiry metadata.
+- `evidence/final-ui-verification.json` records the fresh local checks and independent production browser checks. The public Vercel UI is READY and the Chromium desktop public explorer, replay, mobile journey and signed-session desktop/mobile checks pass.
+- The new Cloudflare Worker route `/v1/notifications` currently returns `404`, while the deployed Worker health remains healthy. This is evidence that the new Worker code and D1 migration are not yet live. The Cloudflare MCP control-plane calls returned internal errors and Wrangler reported no authenticated `CLOUDFLARE_API_TOKEN`; no credential was requested or exposed. The Worker/D1 rollout is therefore pending and is not claimed as complete.

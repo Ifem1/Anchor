@@ -1,0 +1,40 @@
+{
+  "verifiedAt": "2026-12-10T13:23:44Z",
+  "commit": "94b97ca3d5946141ffa275ca245d92dd6049965c",
+  "boundary": "final-ui-refinement",
+  "web": {
+    "url": "https://anchor-solana-agent.vercel.app",
+    "deployment": "dpl_5KLwq2DpEGd8SZniFK7xFQ6PPYm6",
+    "ready": true,
+    "checks": {
+      "desktopReplay": "passed",
+      "publicWalletExplorerChromium": "passed",
+      "mobilePublicJourney": "passed",
+      "signedWalletDesktop": "passed",
+      "signedWalletMobile": "passed"
+    }
+  },
+  "local": {
+    "build": "passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unitAdversarialReplay": "28 passed, 2 skipped",
+    "d1Schema": "passed including rule_evaluations and quote provenance columns",
+    "schedulerLease": "passed",
+    "readOnlyGuard": "passed",
+    "freshBuildReplay": "passed"
+  },
+  "worker": {
+    "url": "https://anchor-api.anchor-lifecycle.workers.dev",
+    "lastObservedDeployment": "506621d84e3c4de2b342bb4d4cd986e5",
+    "newNotificationsRouteObserved": "404",
+    "interpretation": "The new Worker upload and D1 migration were not observed from the available Cloudflare control-plane connection. The public UI and local Worker/D1 checks are not evidence that the new backend is live."
+  },
+  "submissionStatus": "backend-rollout-pending",
+  "evidenceModes": {
+    "live": "Public browser and provider checks against the deployed aliases.",
+    "controlledLive": "Previously recorded strict provider/investigation verification remains in production-verification.json and scheduler-run.json.",
+    "replay": "The six-case comparative replay is deterministic and is not a mainnet observation."
+  },
+  "privacy": "No secrets, private keys, wallet funding, transaction construction or broadcast are included."
+}
