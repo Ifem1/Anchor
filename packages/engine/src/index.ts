@@ -54,7 +54,7 @@ export function evaluateRule(rule: Rule, current: Observation | null, baseline: 
     return { state: "UNKNOWN", changePct: null, reason: "Observation identity does not match the approved mint and pool." };
   }
   if ((rule.metric === "cross_pool_liquidity_usd" || rule.metric === "selected_pool_share_pct") &&
-      (current.context?.coverageStatus !== "complete" || baseline.context?.coverageStatus !== "complete")) {
+      (current.context?.coverageStatus !== "complete" || baseline.context?.coverageStatus !== "complete" || !sameTrackedPoolSet(current, baseline))) {
     return { state: "UNKNOWN", changePct: null, reason: "Cross-pool evidence is incomplete; liquidity movement is unavailable rather than deteriorated." };
   }
   const changePct = percentChange(current.value, baseline.value);
@@ -63,11 +63,22 @@ export function evaluateRule(rule: Rule, current: Observation | null, baseline: 
   return { state: breached ? "BREACHED" : "MET", changePct, reason: breached ? "The approved boundary was crossed." : "The approved boundary was not crossed." };
 }
 
-export type LiquidityMovement = "withdrawal" | "migration" | "unavailable" | "undetermined";
+export type LiquidityMovement = "reserve_deterioration" | "migration_candidate" | "withdrawal_candidate" | "unavailable" | "undetermined";
+
+function trackedPoolIds(observation: Observation): string[] {
+  const explicit = observation.context?.trackedPoolIds;
+  return [...(explicit && explicit.length ? explicit : observation.context?.pools.map((pool) => pool.id) || [])].sort();
+}
+
+export function sameTrackedPoolSet(current: Observation, baseline: Observation): boolean {
+  const currentSet = trackedPoolIds(current);
+  const baselineSet = trackedPoolIds(baseline);
+  return currentSet.length > 0 && currentSet.length === baselineSet.length && currentSet.every((poolId, index) => poolId === baselineSet[index]);
+}
 
 /** Classify only the pools actually covered at both observations. Missing coverage is never treated as a zero. */
 export function classifyLiquidityMovement(current: Observation | null, baseline: Observation | null, selectedPoolId: string): LiquidityMovement {
-  if (!current?.context || !baseline?.context || current.context.coverageStatus !== "complete" || baseline.context.coverageStatus !== "complete") return "unavailable";
+  if (!current?.context || !baseline?.context || current.context.coverageStatus !== "complete" || baseline.context.coverageStatus !== "complete" || !sameTrackedPoolSet(current, baseline)) return "unavailable";
   const currentById = new Map(current.context.pools.map((pool) => [pool.id, pool]));
   const baselineById = new Map(baseline.context.pools.map((pool) => [pool.id, pool]));
   if (!currentById.has(selectedPoolId) || !baselineById.has(selectedPoolId)) return "unavailable";
@@ -84,9 +95,12 @@ export function classifyLiquidityMovement(current: Observation | null, baseline:
   }
   const currentTotal = current.context.totalLiquidityUsd;
   const baselineTotal = baseline.context.totalLiquidityUsd;
-  if (otherPoolGain && currentTotal !== null && baselineTotal !== null && currentTotal >= baselineTotal * 0.9) return "migration";
-  if (currentTotal !== null && baselineTotal !== null && currentTotal < baselineTotal * 0.9) return "withdrawal";
-  return otherPoolGain ? "migration" : "undetermined";
+  // CoinGecko reserve snapshots show value changes, not an on-chain withdrawal.
+  // Keep candidate classifications explicit so the UI and agent cannot promote
+  // a reserve move into a proven user or LP action.
+  if (otherPoolGain && currentTotal !== null && baselineTotal !== null && currentTotal >= baselineTotal * 0.9) return "migration_candidate";
+  if (currentTotal !== null && baselineTotal !== null && currentTotal < baselineTotal * 0.9) return "withdrawal_candidate";
+  return otherPoolGain ? "migration_candidate" : selectedDelta < 0 ? "reserve_deterioration" : "undetermined";
 }
 
 export function incidentKey(positionId: string, ruleVersionId: string, windowStart: string): string {
@@ -152,6 +166,11 @@ export function validateReport(input: unknown, observations: Map<string, Observa
   }
   const nonClaimText = [report.impactScope, report.suggestedReviewStep, ...report.uncertainty];
   if (nonClaimText.some((text) => /-?\d+(?:\.\d+)?/.test(text))) throw new Error("Numeric statements must live in cited claims.");
+  const allText = [...report.claims.map((claim) => claim.text), ...nonClaimText].join(" ");
+  const unsupportedSemantic = /\b(?:caused by|because of|due to|owner(?:ship)?|intent|execut(?:ed|ion)|broadcast|withdrew|withdrawal|migrat(?:ed|ion)|traded)\b/i;
+  if (unsupportedSemantic.test(allText) && !/\b(?:unknown|unavailable|cannot establish|does not establish|not proven|not proved|not evidence of)\b/i.test(allText)) {
+    throw new Error("Report contains an unsupported causal, ownership, execution or liquidity-movement conclusion.");
+  }
   return report;
 }
 

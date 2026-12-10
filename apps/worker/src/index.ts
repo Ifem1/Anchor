@@ -1,5 +1,5 @@
 import { SOL_MINT, USDC_MINT, type NormalizedWalletToken } from "@anchor/adapters";
-import { deterministicReport, investigationSystemPrompt, validateInvestigation } from "@anchor/agent";
+import { deterministicReport, INVESTIGATION_RESPONSE_FORMAT, investigationSystemPrompt, validateInvestigation } from "@anchor/agent";
 import { classifyLiquidityMovement, evaluateRule, plainRule, selectBaseline } from "@anchor/engine";
 import { RuleSchema, type Observation, type Quote, type Report, type Rule } from "@anchor/schemas";
 
@@ -14,6 +14,7 @@ type JsonRecord = Record<string, unknown>;
 type RequestContext = { request: Request; env: Env; ctx: ExecutionContext };
 type MarketPool = JsonRecord & { id: string; liquidityUsd: number | null; volume24hUsd: number | null; tradeCount24h: number | null };
 type AgentToolCall = { name: string; input: JsonRecord; output: unknown; startedAt: string; completedAt: string; status: "ok" | "error"; error?: string };
+type LeaseGuard = () => Promise<void>;
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -41,6 +42,10 @@ class ProviderBudgetError extends Error {
     super(provider + " provider budget is exhausted or disabled");
     this.provider = provider;
   }
+}
+
+class LeaseLostError extends Error {
+  constructor() { super("Scheduler lease ownership was lost; work was not committed as successful."); }
 }
 
 const providerInFlight = new Map<string, Promise<unknown>>();
@@ -99,6 +104,23 @@ async function reserveProviderBudget(env: Env, provider: string): Promise<void> 
   if (!result[0]?.meta.changes || !result[1]?.meta.changes) throw new ProviderBudgetError(provider);
 }
 
+async function reserveResourceBudget(env: Env, resource: string, units: number, limit: number): Promise<void> {
+  if (env.ZERO_BUDGET_MODE === "true" || !Number.isFinite(units) || units <= 0 || !Number.isFinite(limit) || limit <= 0) throw new ProviderBudgetError(resource);
+  const windowStart = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+  const result = await env.DB.prepare("INSERT INTO resource_budget_buckets (resource, window_start, used, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(resource, window_start) DO UPDATE SET used = used + excluded.used, updated_at = excluded.updated_at WHERE used + excluded.used <= ?5")
+    .bind(resource, windowStart, units, nowIso(), limit).run();
+  if (!result.meta.changes) throw new ProviderBudgetError(resource);
+}
+
+async function pruneProviderData(env: Env): Promise<void> {
+  const cutoff = Date.now() - 2 * 3_600_000;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM provider_cache WHERE expires_at < ?1").bind(Date.now()),
+    env.DB.prepare("DELETE FROM provider_budget_buckets WHERE window_start < ?1").bind(cutoff),
+    env.DB.prepare("DELETE FROM resource_budget_buckets WHERE window_start < ?1").bind(cutoff),
+  ]);
+}
+
 async function cachedProvider<T>(env: Env, provider: string, cacheKey: string, loader: () => Promise<T>, ttlSeconds = Number(env.PROVIDER_CACHE_TTL_SECONDS || "30")): Promise<T> {
   const hashed = provider + ":" + await sha256Hex(cacheKey);
   const cached = await env.DB.prepare("SELECT response_json, expires_at FROM provider_cache WHERE cache_key = ?1").bind(hashed).first<{ response_json: string; expires_at: number }>();
@@ -108,6 +130,7 @@ async function cachedProvider<T>(env: Env, provider: string, cacheKey: string, l
   const existing = providerInFlight.get(hashed);
   if (existing) return await existing as T;
   const promise = (async () => {
+    await pruneProviderData(env);
     const secondRead = await env.DB.prepare("SELECT response_json, expires_at FROM provider_cache WHERE cache_key = ?1").bind(hashed).first<{ response_json: string; expires_at: number }>();
     if (secondRead && Number(secondRead.expires_at) > Date.now()) {
       try { return JSON.parse(secondRead.response_json) as T; } catch { /* refresh corrupt cache below */ }
@@ -295,6 +318,19 @@ function findPoolIds(json: JsonRecord): string[] {
 }
 
 async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
+  if (env.REDUCED_DATA_MODE === "true") {
+    return {
+      mint,
+      network: NETWORK,
+      source: "reduced-data-mode",
+      attribution: "No provider request made; CoinGecko evidence is unavailable in reduced-data mode.",
+      observedAt: nowIso(),
+      token: { id: null, name: null, symbol: null, priceUsd: null, volume24hUsd: null, marketCapUsd: null },
+      pools: [],
+      crossPool: { totalLiquidityUsd: null, knownLiquidityUsd: null, poolCount: 0, requestedPoolCount: 0, coveredPoolCount: 0, coverageStatus: "unavailable", missingPoolIds: [], source: "reduced-data-mode" },
+      coverage: "Reduced-data mode is active. No live market conclusion is available; cached provider snapshots may still be reviewed separately.",
+    };
+  }
   const token = await coinGecko(env, "/onchain/networks/solana/tokens/" + encodeURIComponent(mint));
   const tokenAttrs = cgAttributes(token);
   const poolIds = findPoolIds(token);
@@ -377,6 +413,9 @@ function marketContext(market: JsonRecord): Observation["context"] {
     coveredPoolCount: numeric(crossPool.coveredPoolCount) ?? undefined,
     requestedPoolCount: numeric(crossPool.requestedPoolCount) ?? undefined,
     missingPoolIds: Array.isArray(crossPool.missingPoolIds) ? crossPool.missingPoolIds.filter((item): item is string => typeof item === "string") : [],
+    trackedPoolIds: pools.map((pool) => pool.id).sort(),
+    poolSetId: pools.map((pool) => pool.id).sort().join("|"),
+    evidenceLevel: "reserve-only",
   };
 }
 
@@ -406,6 +445,19 @@ function normalizeTokens(owner: string, tokenProgram: string, value: unknown): N
 }
 
 async function walletSnapshot(env: Env, address: string): Promise<JsonRecord> {
+  if (env.REDUCED_DATA_MODE === "true") {
+    return {
+      address,
+      network: NETWORK,
+      observedAt: nowIso(),
+      slot: null,
+      sol: null,
+      tokens: [],
+      history: { completeness: "reduced-data-mode; no Solana request was made" },
+      coverage: { tokenPrograms: [TOKEN_PROGRAM, TOKEN_2022_PROGRAM], aggregatedByMint: true, tokenAccountsIncluded: 0, reducedDataMode: true },
+      source: "reduced-data-mode",
+    };
+  }
   const [balance, splTokens, token2022Tokens] = await Promise.all([
     rpc<{ value: number; context?: { slot: number } }>(env, "getBalance", [address, { commitment: "confirmed" }]),
     rpc<unknown>(env, "getTokenAccountsByOwner", [address, { programId: TOKEN_PROGRAM }, { encoding: "jsonParsed", commitment: "confirmed" }]),
@@ -465,6 +517,7 @@ function tokenBalances(value: unknown, walletOwner?: string): TokenBalance[] {
 async function transactionAudit(env: Env, signature: string, owner?: string): Promise<JsonRecord> {
   if (!validSignature(signature)) throw new HttpError(422, "Signature format is not valid");
   if (owner && !validAddress(owner)) throw new HttpError(422, "Wallet address format is not valid");
+  if (env.REDUCED_DATA_MODE === "true") return { signature, owner: owner || null, network: NETWORK, status: "unavailable", classification: "reduced-data-mode", source: "reduced-data-mode", disclosure: "No Solana request was made." };
   const transaction = await rpc<JsonRecord | null>(env, "getTransaction", [signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
   if (!transaction) return { signature, owner: owner || null, network: NETWORK, status: "not-found", classification: "missing history", source: "Helius Solana mainnet RPC" };
   const meta = transaction.meta;
@@ -518,6 +571,7 @@ function quoteFromJson(inputMint: string, amount: string, json: JsonRecord, rece
 }
 
 async function jupiterQuote(env: Env, inputMint: string, amount: string): Promise<Quote> {
+  if (env.REDUCED_DATA_MODE === "true") return { id: id("quote"), inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputDecimals: 6, outputAmountRaw: null, receivedAt: nowIso(), router: null, priceImpactPct: null, routePlan: null, status: "unavailable", message: "Reduced-data mode is active; no Jupiter request was made." };
   return cachedProvider(env, "jupiter", "quote:" + inputMint + ":" + amount, async () => {
     const receivedAt = nowIso();
     const base = (env.JUPITER_BASE_URL || "https://api.jup.ag/swap/v2").replace(/\/$/, "");
@@ -532,16 +586,20 @@ async function jupiterQuote(env: Env, inputMint: string, amount: string): Promis
   }, 10);
 }
 
-async function openAiJson(env: Env, system: string, user: string): Promise<JsonRecord> {
-  return cachedProvider(env, "openai", "json:" + await sha256Hex(system + "\n" + user), async () => {
+async function openAiJson(env: Env, system: string, user: string, responseFormat: unknown = { type: "json_object" }): Promise<JsonRecord> {
+  const responseFormatKey = JSON.stringify(responseFormat);
+  return cachedProvider(env, "openai", "json:" + await sha256Hex(system + "\n" + user + "\n" + responseFormatKey), async () => {
+    const maxTokens = 900;
+    await reserveResourceBudget(env, "openai_tokens", maxTokens, Number(env.OPENAI_TOKEN_BUDGET_PER_HOUR || env.GLOBAL_TOKEN_BUDGET_PER_HOUR || "0"));
+    await reserveResourceBudget(env, "openai_cents", Number(env.OPENAI_ESTIMATED_COST_CENTS || "1"), Number(env.GLOBAL_MONETARY_BUDGET_CENTS_PER_HOUR || "0"));
     const result = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + env.OPENAI_API_KEY },
       body: JSON.stringify({
         model: env.LLM_MODEL || "gpt-4o-mini",
         temperature: 0,
-        max_tokens: 900,
-        response_format: { type: "json_object" },
+        max_tokens: maxTokens,
+        response_format: responseFormat,
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
       }),
       signal: AbortSignal.timeout(20_000),
@@ -569,22 +627,25 @@ async function addTimeline(env: Env, positionId: string, eventType: string, summ
     .bind(id("event"), positionId, eventType, nowIso(), summary, JSON.stringify(evidenceIds), JSON.stringify(payload)).run();
 }
 
-async function runAgentTools(env: Env, position: JsonRecord, rule: Rule, observations: Observation[]): Promise<{ calls: AgentToolCall[]; results: JsonRecord }> {
+async function runAgentTools(env: Env, position: JsonRecord, rule: Rule, observations: Observation[], leaseGuard?: LeaseGuard): Promise<{ calls: AgentToolCall[]; results: JsonRecord }> {
   const calls: AgentToolCall[] = [];
   const results: JsonRecord = {};
   const maxCalls = Math.max(1, Number(env.MAX_AGENT_TOOL_CALLS_PER_RUN || "8"));
   const execute = async (name: string, input: JsonRecord, fn: () => Promise<unknown>): Promise<unknown> => {
     if (calls.length >= maxCalls) throw new Error("Agent tool budget exhausted");
+    await leaseGuard?.();
     const startedAt = nowIso();
+    let output: unknown;
     try {
-      const output = await fn();
-      calls.push({ name, input, output, startedAt, completedAt: nowIso(), status: "ok" });
-      return output;
+      output = await fn();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "unknown";
       calls.push({ name, input, output: null, startedAt, completedAt: nowIso(), status: "error", error: message });
       return { error: message };
     }
+    await leaseGuard?.();
+    calls.push({ name, input, output, startedAt, completedAt: nowIso(), status: "ok" });
+    return output;
   };
   const hasPoolContext = observations.some((item) => (item.context?.pools.length || 0) > 1);
   const plan: Array<{ name: string; reason: string }> = [
@@ -632,7 +693,7 @@ async function health(env: Env): Promise<JsonRecord> {
     openai: Boolean(env.OPENAI_API_KEY),
     database: Boolean(env.DB),
   };
-  return { service: "anchor-api", version: APP_VERSION, network: NETWORK, readOnly: true, quoteOnly: true, automatedTrading: false, configured, budgets: { globalPerHour: Number(env.GLOBAL_PROVIDER_BUDGET_PER_HOUR || "0"), coingeckoPerHour: providerLimit(env, "coingecko"), heliusPerHour: providerLimit(env, "helius"), jupiterPerHour: providerLimit(env, "jupiter"), openaiPerHour: providerLimit(env, "openai"), zeroBudgetSafeguard: env.ZERO_BUDGET_MODE === "true" }, analystAccessSunset: "2026-12-31", checkedAt: nowIso() };
+  return { service: "anchor-api", version: APP_VERSION, network: NETWORK, readOnly: true, quoteOnly: true, automatedTrading: false, configured, budgets: { globalPerHour: Number(env.GLOBAL_PROVIDER_BUDGET_PER_HOUR || "0"), coingeckoPerHour: providerLimit(env, "coingecko"), heliusPerHour: providerLimit(env, "helius"), jupiterPerHour: providerLimit(env, "jupiter"), openaiPerHour: providerLimit(env, "openai"), tokenPerHour: Number(env.GLOBAL_TOKEN_BUDGET_PER_HOUR || "0"), openAiTokenPerHour: Number(env.OPENAI_TOKEN_BUDGET_PER_HOUR || "0"), monetaryCentsPerHour: Number(env.GLOBAL_MONETARY_BUDGET_CENTS_PER_HOUR || "0"), zeroBudgetSafeguard: env.ZERO_BUDGET_MODE === "true" }, reducedDataMode: env.REDUCED_DATA_MODE === "true", analystAccessSunset: "2026-12-31", checkedAt: nowIso() };
 }
 
 async function handleChallenge({ request, env }: RequestContext, origin?: string): Promise<Response> {
@@ -976,31 +1037,32 @@ async function storeObservation(env: Env, positionId: string, observation: Obser
     .bind(observation.id, positionId, observation.source, observation.metric, observation.mint, observation.poolId, observation.value, observation.unit, observation.observedAt, observation.receivedAt, observation.provenance, observation.status, JSON.stringify(observation)).run();
 }
 
-async function investigate(env: Env, incidentId: string, position: JsonRecord, rule: Rule, observations: Observation[], trigger: string, expectedState: "MET" | "BREACHED" | "UNKNOWN" = "BREACHED"): Promise<{ report: Report; runId: string; model: string; validated: boolean; toolCalls: AgentToolCall[] }> {
+async function investigate(env: Env, incidentId: string, position: JsonRecord, rule: Rule, observations: Observation[], trigger: string, expectedState: "MET" | "BREACHED" | "UNKNOWN" = "BREACHED", leaseGuard?: LeaseGuard): Promise<{ report: Report; runId: string; model: string; validated: boolean; toolCalls: AgentToolCall[] }> {
   const runId = id("run");
   const startedAt = nowIso();
   const model = env.LLM_MODEL || "gpt-4o-mini";
   let report: Report;
   let status = "deterministic";
   let validation: JsonRecord = { ok: true, mode: "deterministic" };
-  const toolRun = await runAgentTools(env, position, rule, observations);
+  const toolRun = await runAgentTools(env, position, rule, observations, leaseGuard);
   const input = JSON.stringify({ incidentId, approvedRule: rule, observations, toolResults: toolRun.results, instruction: "Use only these tool results. Numeric claims must cite the supplied observation IDs. Do not claim causality, ownership or execution." });
   try {
-    const generated = await openAiJson(env, investigationSystemPrompt(), input);
+    await leaseGuard?.();
+    const generated = await openAiJson(env, investigationSystemPrompt(), input, INVESTIGATION_RESPONSE_FORMAT);
     report = validateInvestigation(generated, observations, { incidentId, expectedState, rule, current: observations[observations.length - 1] || null, baseline: observations.length > 1 ? observations[0] : null });
+    await leaseGuard?.();
     status = "validated";
     validation = { ok: true, mode: "openai", schemaVersion: "anchor.report.v1" };
   } catch (cause) {
+    if (cause instanceof LeaseLostError) throw cause;
     report = deterministicReport(incidentId, rule, expectedState, observations, ["OpenAI investigation unavailable or output failed validation.", "The cited market change does not establish causality, ownership or execution."]);
     validation = { ok: false, mode: "deterministic-fallback", reason: cause instanceof Error ? cause.message : "unknown" };
   }
-  await env.DB.prepare("INSERT INTO investigation_runs (id, incident_id, trigger, status, tool_trace_json, report_json, validation_json, model, started_at, completed_at, attempt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, COALESCE((SELECT MAX(attempt) + 1 FROM investigation_runs WHERE incident_id = ?2), 1))")
-    .bind(runId, incidentId, trigger, status, JSON.stringify({ plan: toolRun.results.toolPlan, calls: toolRun.calls, observationIds: observations.map((item) => item.id) }), JSON.stringify(report), JSON.stringify(validation), model, startedAt, nowIso()).run();
-  for (const [index, claim] of report.claims.entries()) {
-    for (const observationId of claim.observationIds) {
-      await env.DB.prepare("INSERT INTO claim_evidence (id, run_id, claim_index, observation_id) VALUES (?1, ?2, ?3, ?4)").bind(id("claim"), runId, index, observationId).run();
-    }
-  }
+  const runCompletedAt = nowIso();
+  const runStatements = [env.DB.prepare("INSERT INTO investigation_runs (id, incident_id, trigger, status, tool_trace_json, report_json, validation_json, model, started_at, completed_at, attempt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, COALESCE((SELECT MAX(attempt) + 1 FROM investigation_runs WHERE incident_id = ?2), 1))")
+    .bind(runId, incidentId, trigger, status, JSON.stringify({ plan: toolRun.results.toolPlan, calls: toolRun.calls, observationIds: observations.map((item) => item.id) }), JSON.stringify(report), JSON.stringify(validation), model, startedAt, runCompletedAt)];
+  for (const [index, claim] of report.claims.entries()) for (const observationId of claim.observationIds) runStatements.push(env.DB.prepare("INSERT INTO claim_evidence (id, run_id, claim_index, observation_id) VALUES (?1, ?2, ?3, ?4)").bind(id("claim"), runId, index, observationId));
+  await env.DB.batch(runStatements);
   return { report, runId, model, validated: status === "validated", toolCalls: toolRun.calls };
 }
 
@@ -1024,10 +1086,17 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
   let completed = 0;
   let breached = 0;
   const failures: string[] = [];
-  const renew = async (): Promise<void> => {
+  let estimatedD1Queries = 2;
+  let estimatedProviderRequests = 0;
+  const monitorStartedMs = Date.now();
+  const renew = async (ruleId?: string): Promise<void> => {
     const heartbeat = nowIso();
-    await env.DB.prepare("UPDATE scheduler_leases SET expires_at = ?1 WHERE name = 'global' AND holder = ?2 AND expires_at > ?3").bind(new Date(Date.now() + 45_000).toISOString(), holder, heartbeat).run();
-    await env.DB.prepare("UPDATE scheduler_runs SET heartbeat_at = ?1 WHERE id = ?2").bind(heartbeat, runId).run();
+    const statements = [env.DB.prepare("UPDATE scheduler_leases SET expires_at = ?1 WHERE name = 'global' AND holder = ?2 AND expires_at > ?3").bind(new Date(Date.now() + 45_000).toISOString(), holder, heartbeat)];
+    if (ruleId) statements.push(env.DB.prepare("UPDATE rule_versions SET lease_expires_at = ?1 WHERE id = ?2 AND lease_holder = ?3 AND lease_expires_at > ?4").bind(new Date(Date.now() + 45_000).toISOString(), ruleId, holder, heartbeat));
+    statements.push(env.DB.prepare("UPDATE scheduler_runs SET heartbeat_at = ?1 WHERE id = ?2").bind(heartbeat, runId));
+    const results = await env.DB.batch(statements);
+    estimatedD1Queries += statements.length;
+    if (!results[0]?.meta.changes || (ruleId && !results[1]?.meta.changes)) throw new LeaseLostError();
   };
   try {
     for (const row of rows.results || []) {
@@ -1039,8 +1108,10 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
       if (!claimed.meta.changes) continue;
       await env.DB.prepare("UPDATE watched_positions SET last_attempted_at = ?1 WHERE id = ?2").bind(attempt, positionId).run();
       try {
-        await renew();
+        const renewRule = () => renew(ruleId);
+        await renewRule();
         const market = await marketSummary(env, rule.mint);
+        estimatedProviderRequests += 1 + (Array.isArray(market.pools) ? market.pools.length : 0);
         const pool = poolForRule(market, rule.poolIds[0]);
         const value = marketMetricValue(rule, market, pool);
         const observedAt = typeof pool?.observedAt === "string" ? pool.observedAt : attempt;
@@ -1051,6 +1122,7 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
           status: value === null ? "unavailable" : "live", context: marketContext(market),
         };
         await storeObservation(env, positionId, current);
+        await renewRule();
         const targetAt = new Date(Date.parse(current.observedAt) - rule.lookbackHours * 3_600_000);
         const toleranceMs = (rule.baselineToleranceMinutes || 120) * 60_000;
         const lowerAt = new Date(targetAt.getTime() - toleranceMs).toISOString();
@@ -1078,16 +1150,18 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
           }
           await env.DB.batch(incidentStatements);
           if (firstOccurrence || existing?.investigation_state === "failed" || existing?.investigation_state === "pending") {
+            const investigationClaim = await env.DB.prepare("UPDATE incidents SET investigation_lease_holder = ?1, investigation_lease_expires_at = ?2 WHERE id = ?3 AND investigation_state = 'pending' AND (investigation_lease_expires_at IS NULL OR investigation_lease_expires_at < ?4)").bind(holder, new Date(Date.now() + 45_000).toISOString(), incidentId, nowIso()).run();
+            if (!investigationClaim.meta.changes) throw new LeaseLostError();
             try {
-              const investigation = await investigate(env, incidentId, row as JsonRecord, rule, observations, trigger, evaluation.state);
+              const investigation = await investigate(env, incidentId, row as JsonRecord, rule, observations, trigger, evaluation.state, renewRule);
               await env.DB.batch([
-                env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, last_updated_at = ?2 WHERE id = ?3").bind(investigation.runId, nowIso(), incidentId),
+                env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, investigation_lease_holder = NULL, investigation_lease_expires_at = NULL, last_updated_at = ?2 WHERE id = ?3 AND investigation_lease_holder = ?4").bind(investigation.runId, nowIso(), incidentId, holder),
                 env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigated', ?3, ?4, ?5, ?6)").bind(id("event"), positionId, nowIso(), investigation.validated ? "OpenAI report validated against persisted observations and executed adaptive tool traces." : "Deterministic fact-only report persisted after validation fallback.", JSON.stringify(observations.map((item) => item.id)), JSON.stringify({ incidentId, runId: investigation.runId, report: investigation.report, model: investigation.model, toolCalls: investigation.toolCalls, evidenceMode: "live" })),
               ]);
             } catch (cause) {
               const recoveryAt = new Date(Date.now() + 10 * 60_000).toISOString();
               await env.DB.batch([
-                env.DB.prepare("UPDATE incidents SET investigation_state = 'failed', recovery_at = ?1, last_updated_at = ?2 WHERE id = ?3").bind(recoveryAt, nowIso(), incidentId),
+                env.DB.prepare("UPDATE incidents SET investigation_state = 'failed', recovery_at = ?1, investigation_lease_holder = NULL, investigation_lease_expires_at = NULL, last_updated_at = ?2 WHERE id = ?3 AND investigation_lease_holder = ?4").bind(recoveryAt, nowIso(), incidentId, holder),
                 env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigation_failed', ?3, 'Investigation will be retried by the unattended scheduler.', ?4, ?5)").bind(id("event"), positionId, nowIso(), JSON.stringify(observations.map((item) => item.id)), JSON.stringify({ incidentId, error: cause instanceof Error ? cause.message : "unknown", recoveryAt, evidenceMode: "live" })),
               ]);
             }
@@ -1116,24 +1190,29 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
         const storedObservations = Array.isArray(evaluation.observations) ? evaluation.observations as Observation[] : [];
         const recoveryRule = RuleSchema.parse(JSON.parse(String(row.definition_json)));
         if (!storedObservations.length) throw new Error("No persisted evidence remains for recovery.");
-        const recovery = await investigate(env, String(row.incident_id), row as JsonRecord, recoveryRule, storedObservations, "scheduler-recovery", evaluation.ruleState === "MET" || evaluation.ruleState === "UNKNOWN" ? evaluation.ruleState : "BREACHED");
+        const recoveryClaim = await env.DB.prepare("UPDATE incidents SET investigation_lease_holder = ?1, investigation_lease_expires_at = ?2 WHERE id = ?3 AND investigation_state IN ('pending', 'failed') AND (investigation_lease_expires_at IS NULL OR investigation_lease_expires_at < ?4)").bind(holder, new Date(Date.now() + 45_000).toISOString(), String(row.incident_id), nowIso()).run();
+        if (!recoveryClaim.meta.changes) continue;
+        const recoveryGuard = () => renew();
+        const recovery = await investigate(env, String(row.incident_id), row as JsonRecord, recoveryRule, storedObservations, "scheduler-recovery", evaluation.ruleState === "MET" || evaluation.ruleState === "UNKNOWN" ? evaluation.ruleState : "BREACHED", recoveryGuard);
         await env.DB.batch([
-          env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, last_updated_at = ?2 WHERE id = ?3").bind(recovery.runId, nowIso(), String(row.incident_id)),
+          env.DB.prepare("UPDATE incidents SET investigation_state = 'completed', investigation_run_id = ?1, recovery_at = NULL, investigation_lease_holder = NULL, investigation_lease_expires_at = NULL, last_updated_at = ?2 WHERE id = ?3 AND investigation_lease_holder = ?4").bind(recovery.runId, nowIso(), String(row.incident_id), holder),
           env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, 'agent_investigated', ?3, 'Recovered investigation completed from persisted evidence.', ?4, ?5)").bind(id("event"), String(row.position_id), nowIso(), JSON.stringify(storedObservations.map((item) => item.id)), JSON.stringify({ incidentId: row.incident_id, runId: recovery.runId, report: recovery.report, evidenceMode: "live-recovery" })),
         ]);
       } catch (cause) {
-        await env.DB.prepare("UPDATE incidents SET recovery_at = ?1, last_updated_at = ?2 WHERE id = ?3").bind(new Date(Date.now() + 10 * 60_000).toISOString(), nowIso(), String(row.incident_id)).run();
+        await env.DB.prepare("UPDATE incidents SET investigation_state = 'failed', recovery_at = ?1, investigation_lease_holder = NULL, investigation_lease_expires_at = NULL, last_updated_at = ?2 WHERE id = ?3 AND investigation_lease_holder = ?4").bind(new Date(Date.now() + 10 * 60_000).toISOString(), nowIso(), String(row.incident_id), holder).run();
         failures.push(String(row.incident_id) + ": recovery " + (cause instanceof Error ? cause.message : "unknown"));
       }
       await renew();
     }
   } finally {
     const completedAt = nowIso();
+    const durationMs = Date.now() - monitorStartedMs;
+    const resourceJson = JSON.stringify({ wallClockMs: durationMs, d1QueriesEstimated: estimatedD1Queries, providerRequestsEstimated: estimatedProviderRequests, cpuBudgetMs: Number(env.WORKER_CPU_BUDGET_MS || "30000"), measurement: "bounded scheduler instrumentation; Cloudflare observability remains the authoritative CPU meter" });
     await env.DB.prepare("UPDATE scheduler_leases SET expires_at = ?1 WHERE name = 'global' AND holder = ?2").bind(completedAt, holder).run();
-    await env.DB.prepare("UPDATE scheduler_runs SET status = ?1, selected_count = ?2, completed_count = ?3, breached_count = ?4, failures_json = ?5, completed_at = ?6, heartbeat_at = ?6 WHERE id = ?7")
-      .bind(failures.length ? "completed_with_failures" : "completed", rows.results?.length || 0, completed, breached, JSON.stringify(failures), completedAt, runId).run();
+    await env.DB.prepare("UPDATE scheduler_runs SET status = ?1, selected_count = ?2, completed_count = ?3, breached_count = ?4, failures_json = ?5, completed_at = ?6, heartbeat_at = ?6, duration_ms = ?7, resource_json = ?8 WHERE id = ?9")
+      .bind(failures.length ? "completed_with_failures" : "completed", rows.results?.length || 0, completed, breached, JSON.stringify(failures), completedAt, durationMs, resourceJson, runId).run();
   }
-  return { runId, trigger, status: failures.length ? "completed_with_failures" : "completed", at: startedAt, selected: rows.results?.length || 0, completed, breached, failures };
+  return { runId, trigger, status: failures.length ? "completed_with_failures" : "completed", at: startedAt, selected: rows.results?.length || 0, completed, breached, failures, resources: { wallClockMs: Date.now() - monitorStartedMs, d1QueriesEstimated: estimatedD1Queries, providerRequestsEstimated: estimatedProviderRequests } };
 }
 
 async function route(context: RequestContext): Promise<Response> {

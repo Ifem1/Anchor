@@ -40,6 +40,9 @@ export const ObservationSchema = z.object({
     coveredPoolCount: z.number().int().nonnegative().optional(),
     requestedPoolCount: z.number().int().nonnegative().optional(),
     missingPoolIds: z.array(z.string()).optional(),
+    trackedPoolIds: z.array(z.string()).optional(),
+    poolSetId: z.string().optional(),
+    evidenceLevel: z.enum(["reserve-only", "onchain-event"]).optional(),
   }).optional(),
 });
 export type Observation = z.infer<typeof ObservationSchema>;

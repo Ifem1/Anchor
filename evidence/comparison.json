@@ -32,6 +32,34 @@
       "ordinaryAlert": "may infer aggregate deterioration from missing data",
       "anchorDecision": "UNKNOWN / unavailable cross-pool evidence",
       "whyItIsBetter": "Anchor does not treat an absent pool as zero and refuses to call withdrawal or migration without complete comparable coverage."
+    },
+    {
+      "id": "complete-set-change",
+      "fixture": { "baselinePools": ["verified-pool", "other-pool"], "currentPools": ["verified-pool", "new-pool"], "coverage": "complete" },
+      "ordinaryAlert": "may compare incompatible aggregate sets",
+      "anchorDecision": "UNKNOWN / tracked pool set changed",
+      "whyItIsBetter": "Anchor compares the exact CoinGecko pool identity set before calculating historical cross-pool change."
+    },
+    {
+      "id": "migration-candidate",
+      "fixture": { "selectedPoolLiquidityDelta": -300, "otherPoolLiquidityDelta": 300, "totalLiquidityDelta": 0 },
+      "ordinaryAlert": "calls migration from correlated movement",
+      "anchorDecision": "migration_candidate / reserve-only evidence",
+      "whyItIsBetter": "Anchor distinguishes a CoinGecko reserve pattern from proven on-chain withdrawal or migration."
+    },
+    {
+      "id": "exit-deterioration",
+      "fixture": { "thesisMetricState": "MET", "jupiterQuoteChangePct": -30 },
+      "ordinaryAlert": "does not connect a wallet-sized exit estimate to the decision",
+      "anchorDecision": "MET thesis + quote-only review signal",
+      "whyItIsBetter": "Anchor preserves the approved thesis state while adding a current amount-specific Jupiter quote without constructing a transaction."
+    },
+    {
+      "id": "conflicting-market-signals",
+      "fixture": { "liquidityChangePct": -30, "volumeChangePct": 30 },
+      "ordinaryAlert": "fires whichever generic alert is configured",
+      "anchorDecision": "approved liquidity rule BREACHED; volume context MET",
+      "whyItIsBetter": "Anchor does not let an unapproved signal rewrite the thesis; both observations remain visible with their own identities and uncertainty."
     }
   ]
 }

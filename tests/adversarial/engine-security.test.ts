@@ -50,4 +50,22 @@ describe("adversarial evidence validation", () => {
     expect(classifyLiquidityMovement(current, historical, "verified-pool")).toBe("unavailable");
     expect(evaluateRule({ ...rule, metric: "cross_pool_liquidity_usd" }, current, historical, Date.parse("2026-12-10T12:30:00.000Z")).state).toBe("UNKNOWN");
   });
+
+  it("rejects artificial deterioration when the complete tracked pool set changed", () => {
+    const baseline = { ...obs("baseline", 1500, "2026-12-09T12:00:00.000Z"), context: { pools: [{ id: "verified-pool", liquidityUsd: 1000, volume24hUsd: 1, tradeCount24h: 1 }, { id: "other-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: 1500, coverageStatus: "complete" as const, trackedPoolIds: ["verified-pool", "other-pool"] } };
+    const current = { ...obs("current", 1000, "2026-12-10T12:00:00.000Z"), context: { pools: [{ id: "verified-pool", liquidityUsd: 1000, volume24hUsd: 1, tradeCount24h: 1 }, { id: "new-pool", liquidityUsd: 0, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: 1000, coverageStatus: "complete" as const, trackedPoolIds: ["verified-pool", "new-pool"] } };
+    expect(classifyLiquidityMovement(current, baseline, "verified-pool")).toBe("unavailable");
+    expect(evaluateRule({ ...rule, metric: "cross_pool_liquidity_usd" }, current, baseline, Date.parse("2026-12-10T12:30:00.000Z")).state).toBe("UNKNOWN");
+  });
+
+  it("labels reserve movement as a candidate rather than proving a withdrawal", () => {
+    const baseline = { ...obs("baseline", 1500, "2026-12-09T12:00:00.000Z"), context: { pools: [{ id: "verified-pool", liquidityUsd: 1000, volume24hUsd: 1, tradeCount24h: 1 }, { id: "other-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: 1500, coverageStatus: "complete" as const, trackedPoolIds: ["verified-pool", "other-pool"] } };
+    const current = { ...obs("current", 500, "2026-12-10T12:00:00.000Z"), context: { pools: [{ id: "verified-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }, { id: "other-pool", liquidityUsd: 500, volume24hUsd: 1, tradeCount24h: 1 }], totalLiquidityUsd: 1000, coverageStatus: "complete" as const, trackedPoolIds: ["verified-pool", "other-pool"] } };
+    expect(classifyLiquidityMovement(current, baseline, "verified-pool")).toBe("withdrawal_candidate");
+  });
+
+  it("rejects unsupported causal language even without a numeric escape hatch", () => {
+    const evidence = new Map([["current", obs("current", 500, "2026-12-10T12:00:00.000Z")]]);
+    expect(() => validateReport({ incidentId: "incident", ruleState: "BREACHED", finding: "supported", observations: ["current"], claims: [{ kind: "context", observationIds: ["current"], text: "The pool fell because of an owner withdrawal." }], impactScope: "The monitored pool only.", uncertainty: [], suggestedReviewStep: "Review", followUpAt: null }, evidence)).toThrow("unsupported");
+  });
 });

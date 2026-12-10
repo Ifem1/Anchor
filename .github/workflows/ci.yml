@@ -25,7 +25,7 @@ jobs:
       - run: npm run test:scheduler
       - run: npm run check:read-only
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - run: npm run test:e2e
       - name: Run protected production lifecycle smoke
         if: ${{ github.ref == 'refs/heads/main' && vars.ANCHOR_ENABLE_LIVE_PRODUCTION_TESTS == 'true' }}
