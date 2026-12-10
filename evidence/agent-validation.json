@@ -1,34 +1,51 @@
 {
-  "status": "bounded-live-path-controlled-live-lifecycle-and-replay-validated",
-  "allowlistedTools": [
-    "get_position",
-    "get_rule_context",
-    "get_market_snapshots",
-    "get_pool_events",
-    "get_size_quote",
-    "get_transaction"
-  ],
+  "status": "strict-schema-live-validation-and-comparative-replay",
+  "allowlistedTools": ["get_position", "get_rule_context", "get_market_snapshots", "get_pool_events", "get_size_quote", "get_transaction"],
   "validator": {
+    "responseFormat": "OpenAI strict JSON Schema anchor.report.v1",
     "requiresObservationIds": true,
+    "requiresDeterministicFactMetadata": true,
+    "recomputesPercentages": true,
     "rejectsUnmatchedNumericClaims": true,
     "rejectsArbitraryUrls": true,
-    "deterministicFallback": true,
-    "productionJourney": "A deployed authenticated rule proposal used OpenAI server-side; the deterministic replay and adversarial suite independently demonstrate the evidence-bound investigation advantage.",
+    "rejectsMismatchedIncidentAndRuleState": true,
     "adaptivePlan": true,
     "providerBudgetsAndCache": true,
-    "crossPoolCoverageIsExplicit": true
+    "crossPoolCoverageIsExplicit": true,
+    "deterministicFallback": true
   },
   "controlledLiveLifecycle": {
-    "mode": "controlled-live-integration",
-    "trigger": "cloudflare-cron",
-    "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
+    "mode": "controlled-live-verification",
+    "trigger": "scheduler-recovery",
+    "schedulerRunId": "scheduler_dbbe5e2effa04e9d820524f3d05012e1",
     "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
-    "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
-    "baselineObservationId": "obs_3d27df43b5424d989f78b4bad6141ff7",
-    "currentObservationId": "obs_a70fc2e5b07d4551a3dc1eb18d9af1c0",
+    "investigationRunId": "run_c923fbb2092843aa96deba338510ce3a",
+    "baselineObservationId": "obs_3a71403f44594cfaaee9296921c17124",
+    "currentObservationId": "obs_0507c72539d544dbae68084f7db1423b",
     "observationSource": "live CoinGecko Onchain pool snapshots",
-    "breach": { "state": "BREACHED", "changePct": -0.48959655659907314, "thresholdPercent": 10 },
-    "investigation": { "state": "completed", "mode": "deterministic-fallback", "reason": "OpenAI output did not satisfy the evidence contract; persisted fallback contained exact observation facts and uncertainty." },
-    "distinction": "Real provider observations and an unattended Cloudflare Cron run; the threshold was controlled only to exercise the lifecycle and is not a market recommendation."
-  }
+    "investigation": {"state": "completed", "status": "validated", "model": "gpt-4o-mini", "validation": {"ok": true, "mode": "openai", "schemaVersion": "anchor.report.v1"}},
+    "solanaEvidence": {
+      "source": "live Helius mainnet wallet snapshot",
+      "tokenPrograms": ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"],
+      "tokenAccountsIncluded": 8638,
+      "quoteOutcome": "Jupiter quote unavailable because the verified wallet snapshot contained no monitored-mint balance; no execution was attempted."
+    },
+    "distinction": "This is a controlled live verification route, not an unattended Cron claim. It used real provider responses and persisted an adaptive trace; the route and temporary verification secret were removed afterward."
+  },
+  "unattendedCronEvidence": {
+    "schedulerRunId": "scheduler_eb79bf176cf94b84b60f845ec5b57c61",
+    "trigger": "cloudflare-cron",
+    "selectedCount": 1,
+    "completedCount": 1,
+    "breachedCount": 1,
+    "status": "completed",
+    "resourceTelemetry": {"wallClockMs": 11141, "d1QueriesEstimated": 34, "providerRequestsEstimated": 4, "cpuBudgetMs": 30000},
+    "investigationRunId": "run_6b317343fa9a4beda539ff95134e43d6",
+    "investigationValidation": {"ok": false, "mode": "deterministic-fallback", "reason": "Percentage fact cannot be computed from the cited observations."},
+    "interpretation": "The autonomous Cron breach and provider evidence were persisted, while the invalid model percentage was rejected. This failed validation is retained as evidence of the safety boundary, not presented as a validated investigation."
+  },
+  "rejectedAttempts": [
+    {"runId": "run_6b317343fa9a4beda539ff95134e43d6", "trigger": "cloudflare-cron", "reason": "Percentage fact cannot be computed from the cited observations."},
+    {"runId": "run_ae4e998a84d545029d31d13171ec1e9a", "trigger": "controlled-live-verification", "reason": "Report rule state does not match the deterministic rule evaluation."}
+  ]
 }

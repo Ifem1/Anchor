@@ -14,7 +14,7 @@ The Worker has a `*/30 * * * *` Cron Trigger. Each invocation is bounded by `MAX
 
 ## Quotas
 
-Requests are bounded by D1-backed public-route buckets, authenticated proposal limits, per-user watch caps, a twenty-rule scheduler batch and `MAX_AGENT_TOOL_CALLS_PER_RUN` / `MAX_AGENT_MODEL_CALLS_PER_RUN`. D1 provider budget buckets enforce both per-provider and global hourly ceilings. Public provider responses are cached briefly and identical in-flight requests are coalesced; OpenAI investigation/proposal responses are cached by a content hash for a short replay-safe window. `ZERO_BUDGET_MODE=true` fails closed before any provider call and leaves evidence UNKNOWN/deterministic. The Analyst access sunset is shown in the UI with a reduced-data mode plan after 31 Dec 2026.
+Requests are bounded by D1-backed public-route buckets, authenticated proposal limits, per-user watch caps, a twenty-rule scheduler batch and `MAX_AGENT_TOOL_CALLS_PER_RUN` / `MAX_AGENT_MODEL_CALLS_PER_RUN`. D1 provider budget buckets enforce both per-provider and global hourly ceilings; token and monetary estimates are enforced before OpenAI work. Public provider responses are cached briefly and identical in-flight requests are coalesced; cache and budget rows are retained only for the bounded cleanup window. `ZERO_BUDGET_MODE=true` fails closed before any provider call and leaves evidence UNKNOWN/deterministic. Reduced-data mode skips nonessential wallet/transaction/quote enrichment while preserving CoinGecko rule evidence. The Analyst access sunset is shown in the UI with a reduced-data mode plan after 31 Dec 2026.
 
 ## Secret rotation
 
@@ -22,4 +22,4 @@ Rotate Worker secrets with Wrangler/Cloudflare secret storage, redeploy, then ru
 
 ## Incident response
 
-Offchain incident state can be paused or retried. Incident creation, notification and breach timeline persistence use one D1 batch; investigation attempts persist adaptive traces, validation results, recovery time and run identity. Evidence rows and timeline events are append-only. A bad report is superseded by a new report with a validation outcome rather than erased.
+Offchain incident state can be paused or retried. Incident creation, notification and breach timeline persistence use one D1 batch; investigation attempts persist adaptive traces, validation results, recovery time, lease ownership and run identity. Evidence rows and timeline events are append-only. A bad report is superseded by a new report with a validation outcome rather than erased. Scheduler rows include bounded wall-clock/D1/provider telemetry; Cloudflare observability remains authoritative for actual Worker CPU.

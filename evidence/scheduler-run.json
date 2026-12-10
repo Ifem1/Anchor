@@ -1,48 +1,41 @@
 {
-  "status": "verified-unattended-cron-and-controlled-live-investigation",
+  "status": "verified-unattended-cron-and-strict-controlled-live-investigation",
   "productionSchedule": "*/30 * * * *",
   "worker": "anchor-api",
   "d1": "anchor-db",
-  "probe": {
-    "temporarySchedule": "* * * * *",
-    "positionMarkedDueAt": "2026-12-10T08:45:01.297Z",
-    "firstPersistedCronRun": {
-      "id": "scheduler_4281922dc7bd46c1b5118d70c6b0c65d",
-      "trigger": "cloudflare-cron",
-      "status": "completed",
-      "selectedCount": 1,
-      "completedCount": 1,
-      "breachedCount": 0,
-      "failures": [],
-      "startedAt": "2026-12-10T08:55:51.354Z",
-      "completedAt": "2026-12-10T08:55:52.648Z",
-      "heartbeatAt": "2026-12-10T08:55:52.648Z"
-    },
-    "positionEvidence": {
-      "id": "demo_position",
-      "lastAttemptedAt": "2026-12-10T08:55:51.640Z",
-      "lastSuccessAt": "2026-12-10T08:55:51.640Z",
-      "nextCheckAt": "2026-12-10T09:25:52.451Z"
-    },
-    "restoredAt": "2026-12-10T08:59:35.478Z",
-  "restoredSchedule": "*/30 * * * *",
-  "controlledLiveLifecycle": {
-    "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
-    "startedAt": "2026-12-10T10:00:46.553Z",
-    "completedAt": "2026-12-10T10:00:53.759Z",
+  "unattendedCronProof": {
+    "schedulerRunId": "scheduler_eb79bf176cf94b84b60f845ec5b57c61",
+    "trigger": "cloudflare-cron",
+    "status": "completed",
     "selectedCount": 1,
     "completedCount": 1,
     "breachedCount": 1,
-    "failures": [],
-    "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
-    "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
-    "investigationState": "completed",
-    "baselineObservationId": "obs_3d27df43b5424d989f78b4bad6141ff7",
-    "currentObservationId": "obs_a70fc2e5b07d4551a3dc1eb18d9af1c0",
-    "evidenceMode": "controlled-live-integration",
-    "note": "Real CoinGecko observations and unattended Cloudflare Cron; threshold was controlled solely to exercise breach-to-investigation and is not an investment recommendation."
-  }
+    "startedAt": "2026-12-10T11:05:28.831Z",
+    "completedAt": "2026-12-10T11:05:40.113Z",
+    "resourceTelemetry": {"wallClockMs": 11141, "d1QueriesEstimated": 34, "providerRequestsEstimated": 4, "cpuBudgetMs": 30000},
+    "investigationRunId": "run_6b317343fa9a4beda539ff95134e43d6",
+    "investigationStatus": "deterministic",
+    "investigationValidation": {"ok": false, "mode": "deterministic-fallback", "reason": "Percentage fact cannot be computed from the cited observations."}
   },
-  "interpretation": "These are real unattended Cloudflare scheduled invocations persisted by the deployed Worker into D1. The 08:55 run is a no-breach scheduler proof; the 10:00 run is a controlled-live breach-to-investigation proof using real CoinGecko observations. Neither is a manual internal-route run, and no market measurement was fabricated.",
-  "manualRunsAreNotCron": true
+  "strictControlledLiveProof": {
+    "schedulerRunId": "scheduler_dbbe5e2effa04e9d820524f3d05012e1",
+    "investigationRunId": "run_c923fbb2092843aa96deba338510ce3a",
+    "investigationTrigger": "scheduler-recovery",
+    "investigationStatus": "validated",
+    "validation": {"ok": true, "mode": "openai", "schemaVersion": "anchor.report.v1"},
+    "evidenceMode": "controlled-live-verification",
+    "note": "Real CoinGecko and Helius observations were persisted and the strict OpenAI report passed deterministic validation. The temporary route was removed; this is not represented as unattended Cron."
+  },
+  "earlierUnattendedProof": {
+    "schedulerRunId": "scheduler_4281922dc7bd46c1b5118d70c6b0c65d",
+    "trigger": "cloudflare-cron",
+    "status": "completed",
+    "selectedCount": 1,
+    "completedCount": 1,
+    "breachedCount": 0,
+    "startedAt": "2026-12-10T08:55:51.354Z",
+    "completedAt": "2026-12-10T08:55:52.648Z"
+  },
+  "manualRunsAreNotCron": true,
+  "interpretation": "Cloudflare scheduled invocations are persisted in D1 with timestamps, lease outcomes and resource telemetry. The validated strict investigation is separately labeled controlled-live; the unattended run that rejected invalid model arithmetic is retained rather than upgraded to success."
 }

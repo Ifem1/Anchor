@@ -1,6 +1,6 @@
 import { SOL_MINT, USDC_MINT, type NormalizedWalletToken } from "@anchor/adapters";
 import { deterministicReport, INVESTIGATION_RESPONSE_FORMAT, investigationSystemPrompt, validateInvestigation } from "@anchor/agent";
-import { classifyLiquidityMovement, evaluateRule, plainRule, selectBaseline } from "@anchor/engine";
+import { classifyLiquidityMovement, evaluateRule, percentChange, plainRule, selectBaseline } from "@anchor/engine";
 import { RuleSchema, type Observation, type Quote, type Report, type Rule } from "@anchor/schemas";
 
 const APP_VERSION = "0.1.0";
@@ -1045,7 +1045,24 @@ async function investigate(env: Env, incidentId: string, position: JsonRecord, r
   let status = "deterministic";
   let validation: JsonRecord = { ok: true, mode: "deterministic" };
   const toolRun = await runAgentTools(env, position, rule, observations, leaseGuard);
-  const input = JSON.stringify({ incidentId, approvedRule: rule, observations, toolResults: toolRun.results, instruction: "Use only these tool results. Numeric claims must cite the supplied observation IDs. Do not claim causality, ownership or execution." });
+  const deterministicFacts: JsonRecord[] = observations.filter((item) => item.value !== null).map((item) => ({ kind: "value", observationId: item.id, value: item.value, unit: item.unit }));
+  if (observations.length > 1 && observations[0].value !== null && observations.at(-1)?.value !== null) {
+    deterministicFacts.push({ kind: "percent_change", fromObservationId: observations[0].id, toObservationId: observations.at(-1)?.id || null, value: percentChange(observations.at(-1)?.value ?? null, observations[0].value), unit: "%" });
+  }
+  const input = JSON.stringify({
+    incidentId,
+    approvedRule: rule,
+    observations,
+    deterministicEvaluation: {
+      ruleState: expectedState,
+      currentObservationId: observations.at(-1)?.id || null,
+      baselineObservationId: observations.length > 1 ? observations[0].id : null,
+      facts: deterministicFacts,
+      instruction: "The engine already evaluated this state. Copy ruleState exactly; do not recalculate or reinterpret it."
+    },
+    toolResults: toolRun.results,
+    instruction: "Use only these tool results and deterministicEvaluation.facts. Numeric claims must cite the supplied observation IDs. Copy fact values exactly; do not calculate or round a new percentage. Do not claim causality, ownership or execution."
+  });
   try {
     await leaseGuard?.();
     const generated = await openAiJson(env, investigationSystemPrompt(), input, INVESTIGATION_RESPONSE_FORMAT);
