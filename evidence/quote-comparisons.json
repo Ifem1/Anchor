@@ -1,12 +1,19 @@
 {
-  "status": "live-shape-verified",
+  "status": "live-deployed-route-verified",
   "jupiter": {
     "endpoint": "swap/v2/order",
     "input": "wrapped SOL mint",
     "output": "USDC mint",
     "amountRaw": "1000000",
     "takerOmitted": true,
-    "execution": "not performed"
+    "execution": "not performed",
+    "deployedResponse": {
+      "httpStatus": 200,
+      "outputAmountRaw": "61976",
+      "router": "okx",
+      "quoteStatus": "quoted",
+      "receivedAt": "2026-12-10T00:27:16.002Z"
+    }
   },
   "interpretation": "Quotes are amount-specific estimates. CoinGecko reference value and Jupiter output are not settlement and are never retroactively applied to an old fill."
 }

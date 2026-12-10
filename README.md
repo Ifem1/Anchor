@@ -44,9 +44,13 @@ test:integration uses live providers only when ANCHOR_LIVE_INTEGRATION=1 is set.
 
 Read docs/architecture.md, docs/SECURITY.md and docs/OPERATIONS.md for operational details. Live validation and limitations are recorded in FINDINGS.md and the evidence directory.
 
+The deployed evaluation path and captured screenshots/video are in [docs/demo.md](docs/demo.md).
+
 ## Deployment
 
 Deploy the Worker with Wrangler after creating the D1 database and setting Worker secrets. Deploy the web app to Vercel with NEXT_PUBLIC_API_URL pointing at the public Worker URL. The deployment guide intentionally keeps the two boundaries separate: upstream secrets stay in Worker runtime storage.
+
+Current public deployment: https://anchor-solana-agent.vercel.app with API at https://anchor-api.anchor-lifecycle.workers.dev.
 
 ## Evidence and attribution
 

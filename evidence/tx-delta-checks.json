@@ -1,10 +1,19 @@
 {
-  "status": "implementation-contract",
+  "status": "implementation-contract-plus-live-public-fixture",
   "checks": [
     { "case": "failed signature", "expected": "not-found or failed; never a fill", "status": "covered-by-code-path" },
     { "case": "transfer received", "expected": "positive token delta only; cost basis unknown", "status": "covered-by-parser" },
     { "case": "supported swap", "expected": "positive and negative token deltas with successful metadata", "status": "covered-by-parser" },
     { "case": "missing metadata", "expected": "ambiguous or missing history", "status": "covered-by-parser" }
   ],
-  "note": "A concrete live signature audit is recorded only after a public signature is supplied or verified from a permitted fixture."
+  "livePublicFixture": {
+    "httpStatus": 200,
+    "status": "confirmed",
+    "classification": "transfer received",
+    "slot": 479593025,
+    "feeLamports": 5000,
+    "deltaCount": 2,
+    "fairness": "unverified without a saved contemporaneous quote"
+  },
+  "note": "The live fixture is public chain evidence only. It is not presented as a user-owned wallet or a fair-execution verdict."
 }
