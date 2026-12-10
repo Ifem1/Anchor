@@ -30,6 +30,7 @@ export type NormalizedWalletToken = {
   tokenAccount: string;
   owner: string;
   tokenProgram: string;
+  tokenAccounts?: string[];
 };
 
 export function asStringNumber(value: unknown): string | null {

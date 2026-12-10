@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateRule, incidentKey, percentChange, plainRule, validateReport } from "@anchor/engine";
+import { evaluateRule, incidentKey, percentChange, plainRule, selectBaseline, validateReport } from "@anchor/engine";
 import type { Observation, Rule } from "@anchor/schemas";
 
 const rule: Rule = {
@@ -26,19 +26,26 @@ describe("Anchor deterministic rule engine", () => {
   });
 
   it("marks a deterioration as breached", () => {
-    const result = evaluateRule(rule, observation("current", 70), observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z"));
+    const result = evaluateRule(rule, observation("current", 70, "2026-12-09T12:00:00.000Z"), observation("baseline", 100, "2026-12-08T12:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z"));
     expect(result.state).toBe("BREACHED");
     expect(result.changePct).toBe(-30);
   });
 
   it("does not turn missing data into a pass", () => {
-    const result = evaluateRule(rule, observation("current", null), observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z"));
+    const result = evaluateRule(rule, observation("current", null, "2026-12-09T12:00:00.000Z"), observation("baseline", 100, "2026-12-08T12:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z"));
     expect(result.state).toBe("UNKNOWN");
   });
 
   it("rejects stale or mismatched evidence", () => {
-    expect(evaluateRule(rule, observation("current", 70, "2026-12-09T12:00:00.000Z"), observation("baseline", 100, "2026-12-08T00:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
-    expect(evaluateRule(rule, { ...observation("current", 70), mint: "OtherMint111111111111111111111111111111111111" }, observation("baseline", 100), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
+    expect(evaluateRule(rule, observation("current", 70, "2026-12-09T12:00:00.000Z"), observation("baseline", 100, "2026-12-07T00:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
+    expect(evaluateRule(rule, { ...observation("current", 70), mint: "OtherMint111111111111111111111111111111111111" }, observation("baseline", 100, "2026-12-08T12:00:00.000Z"), Date.parse("2026-12-09T12:30:00.000Z")).state).toBe("UNKNOWN");
+  });
+
+  it("selects the closest historical baseline at the approved lookback", () => {
+    const current = observation("current", 70, "2026-12-09T12:00:00.000Z");
+    const exact = observation("exact", 100, "2026-12-08T12:00:00.000Z");
+    const newer = observation("newer", 90, "2026-12-09T11:30:00.000Z");
+    expect(selectBaseline(rule, current, [newer, exact], Date.parse("2026-12-09T12:30:00.000Z"))?.id).toBe("exact");
   });
 
   it("deduplicates by position, rule version and interval", () => {

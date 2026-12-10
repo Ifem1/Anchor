@@ -8,9 +8,10 @@ export const Source = z.enum(["coingecko", "helius", "solana-rpc", "jupiter", "o
 export const RuleSchema = z.object({
   network: Network,
   mint: z.string().min(32).max(64),
-  metric: z.enum(["selected_pool_liquidity_usd", "pool_trade_count", "pool_volume_usd"]),
+  metric: z.enum(["selected_pool_liquidity_usd", "pool_trade_count", "pool_volume_usd", "selected_pool_share_pct", "cross_pool_liquidity_usd"]),
   poolIds: z.array(z.string().min(1)).min(1).max(3),
   lookbackHours: z.number().int().min(1).max(168),
+  baselineToleranceMinutes: z.number().int().min(5).max(1440).default(120),
   operator: z.enum(["percent_change_below", "percent_change_above"]),
   thresholdPercent: z.number().finite().min(-99.99).max(99.99),
   source: z.literal("coingecko_onchain_pool_snapshots"),
@@ -31,6 +32,10 @@ export const ObservationSchema = z.object({
   receivedAt: z.string(),
   provenance: z.string(),
   status: z.enum(["live", "replay", "unavailable"]),
+  context: z.object({
+    pools: z.array(z.object({ id: z.string(), liquidityUsd: z.number().finite().nullable(), volume24hUsd: z.number().finite().nullable(), tradeCount24h: z.number().finite().nullable() })).max(20),
+    totalLiquidityUsd: z.number().finite().nullable(),
+  }).optional(),
 });
 export type Observation = z.infer<typeof ObservationSchema>;
 

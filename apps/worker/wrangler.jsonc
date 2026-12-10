@@ -11,6 +11,7 @@
     "COINGECKO_BASE_URL": "https://pro-api.coingecko.com/api/v3",
     "JUPITER_BASE_URL": "https://api.jup.ag/swap/v2",
     "ALLOWED_ORIGINS": "https://anchor-solana-agent.vercel.app",
+    "APP_URL": "https://anchor-solana-agent.vercel.app",
     "SOLANA_CLUSTER": "mainnet-beta",
     "LLM_PROVIDER": "openai",
     "LLM_MODEL": "gpt-4o-mini",
