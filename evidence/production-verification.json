@@ -1,6 +1,6 @@
 {
   "verifiedAt": "2026-12-10T11:18:00Z",
-  "commit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
+  "commit": "21fd9cc29c306a6d14ec7126e22356fbe1743f82",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
     "status": "READY",
@@ -16,8 +16,8 @@
   },
   "githubActions": {
     "workflow": "Anchor CI",
-    "run": 18,
-    "commit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
+    "run": 19,
+    "commit": "21fd9cc29c306a6d14ec7126e22356fbe1743f82",
     "conclusion": "success",
     "coverage": ["lint", "typecheck", "unit/adversarial", "D1", "scheduler concurrency", "read-only guard", "fresh production build", "Chromium/Firefox Playwright"]
   },
