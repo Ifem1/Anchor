@@ -23,6 +23,7 @@
 - [Demo video](../evidence/demo/anchor-demo.webm)
 - [Production verification](../evidence/production-verification.json)
 - [Unattended Cron/D1 evidence](../evidence/scheduler-run.json)
+- [Alert comparison](../evidence/comparison.json)
 
 The repository also contains an authenticated browser fixture that injects a cryptographic Ed25519 Wallet Standard-compatible provider in Chromium. It signs the real challenge message in both desktop and mobile viewports; it is a browser-level authentication test, not a claim that an extension or user-owned wallet was funded.
 

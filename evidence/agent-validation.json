@@ -1,5 +1,5 @@
 {
-  "status": "bounded-live-path-and-replay-validated",
+  "status": "bounded-live-path-controlled-live-lifecycle-and-replay-validated",
   "allowlistedTools": [
     "get_position",
     "get_rule_context",
@@ -13,6 +13,22 @@
     "rejectsUnmatchedNumericClaims": true,
     "rejectsArbitraryUrls": true,
     "deterministicFallback": true,
-    "productionJourney": "A deployed authenticated rule proposal used OpenAI server-side; the deterministic replay and adversarial suite independently demonstrate the evidence-bound investigation advantage. Production Cron proof is recorded separately because the verified due watch did not breach its boundary."
+    "productionJourney": "A deployed authenticated rule proposal used OpenAI server-side; the deterministic replay and adversarial suite independently demonstrate the evidence-bound investigation advantage.",
+    "adaptivePlan": true,
+    "providerBudgetsAndCache": true,
+    "crossPoolCoverageIsExplicit": true
+  },
+  "controlledLiveLifecycle": {
+    "mode": "controlled-live-integration",
+    "trigger": "cloudflare-cron",
+    "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
+    "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
+    "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
+    "baselineObservationId": "obs_3d27df43b5424d989f78b4bad6141ff7",
+    "currentObservationId": "obs_a70fc2e5b07d4551a3dc1eb18d9af1c0",
+    "observationSource": "live CoinGecko Onchain pool snapshots",
+    "breach": { "state": "BREACHED", "changePct": -0.48959655659907314, "thresholdPercent": 10 },
+    "investigation": { "state": "completed", "mode": "deterministic-fallback", "reason": "OpenAI output did not satisfy the evidence contract; persisted fallback contained exact observation facts and uncertainty." },
+    "distinction": "Real provider observations and an unattended Cloudflare Cron run; the threshold was controlled only to exercise the lifecycle and is not a market recommendation."
   }
 }

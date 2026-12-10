@@ -1,5 +1,5 @@
 {
-  "status": "verified-unattended-cron",
+  "status": "verified-unattended-cron-and-controlled-live-investigation",
   "productionSchedule": "*/30 * * * *",
   "worker": "anchor-api",
   "d1": "anchor-db",
@@ -25,8 +25,24 @@
       "nextCheckAt": "2026-12-10T09:25:52.451Z"
     },
     "restoredAt": "2026-12-10T08:59:35.478Z",
-    "restoredSchedule": "*/30 * * * *"
+  "restoredSchedule": "*/30 * * * *",
+  "controlledLiveLifecycle": {
+    "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
+    "startedAt": "2026-12-10T10:00:46.553Z",
+    "completedAt": "2026-12-10T10:00:53.759Z",
+    "selectedCount": 1,
+    "completedCount": 1,
+    "breachedCount": 1,
+    "failures": [],
+    "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
+    "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
+    "investigationState": "completed",
+    "baselineObservationId": "obs_3d27df43b5424d989f78b4bad6141ff7",
+    "currentObservationId": "obs_a70fc2e5b07d4551a3dc1eb18d9af1c0",
+    "evidenceMode": "controlled-live-integration",
+    "note": "Real CoinGecko observations and unattended Cloudflare Cron; threshold was controlled solely to exercise breach-to-investigation and is not an investment recommendation."
+  }
   },
-  "interpretation": "This is a real unattended Cloudflare scheduled invocation persisted by the deployed Worker into D1. The monitor completed one due approved watch with no breach; it is not a manual internal-route run and no incident was fabricated.",
+  "interpretation": "These are real unattended Cloudflare scheduled invocations persisted by the deployed Worker into D1. The 08:55 run is a no-breach scheduler proof; the 10:00 run is a controlled-live breach-to-investigation proof using real CoinGecko observations. Neither is a manual internal-route run, and no market measurement was fabricated.",
   "manualRunsAreNotCron": true
 }

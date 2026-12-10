@@ -1,0 +1,37 @@
+{
+  "status": "controlled-replay-comparison",
+  "disclosure": "These are deterministic labeled fixtures, not live market observations. They compare decisions, not trading returns.",
+  "ordinaryAlert": {
+    "inputs": ["current price or liquidity", "static threshold"],
+    "output": "threshold crossed",
+    "missing": ["approved thesis", "time-matched baseline", "exact pool identity", "wallet exposure", "uncertainty", "quote-only review step"]
+  },
+  "anchor": {
+    "inputs": ["approved rule", "CoinGecko observation IDs", "Solana position evidence", "optional Jupiter amount-specific quote"],
+    "output": "state plus evidence-bound investigation",
+    "guarantees": ["deterministic numerical facts", "UNKNOWN for incomplete evidence", "persistent decision timeline", "no transaction construction or broadcast"]
+  },
+  "scenarios": [
+    {
+      "id": "breach-with-uncertain-cause",
+      "fixture": { "baselineLiquidityUsd": 1000, "currentLiquidityUsd": 720, "changePct": -28, "ruleThresholdPct": -25 },
+      "ordinaryAlert": "fires",
+      "anchorDecision": "BREACHED / supported",
+      "whyItIsBetter": "Anchor preserves the approved lookback, cites obs_baseline and obs_current, records that causality and wallet impact remain unknown, and offers a quote-only review step."
+    },
+    {
+      "id": "price-down-thesis-intact",
+      "fixture": { "baselineLiquidityUsd": 1000, "currentLiquidityUsd": 1050, "priceAlert": "down" },
+      "ordinaryAlert": "fires on price",
+      "anchorDecision": "MET / no liquidity breach",
+      "whyItIsBetter": "Anchor evaluates the approved thesis metric instead of substituting a generic price alarm, reducing an unsupported escalation."
+    },
+    {
+      "id": "incomplete-cross-pool-coverage",
+      "fixture": { "selectedPoolCurrentLiquidityUsd": 500, "selectedPoolBaselineLiquidityUsd": 1000, "missingPoolCount": 1 },
+      "ordinaryAlert": "may infer aggregate deterioration from missing data",
+      "anchorDecision": "UNKNOWN / unavailable cross-pool evidence",
+      "whyItIsBetter": "Anchor does not treat an absent pool as zero and refuses to call withdrawal or migration without complete comparable coverage."
+    }
+  ]
+}

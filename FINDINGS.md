@@ -52,3 +52,4 @@ The corrected production journey and the Cron evidence are recorded in `evidence
 - COINGECKO_PRO_API_KEY is the runtime name used by this build; it maps to the managed COINGECKO_PRO_API_KEY variable already present in the environment.
 - No wallet custody, transaction construction, /execute, /submit, sendTransaction or private-key parsing exists in production code.
 - The frontend includes a labeled replay path so the interaction remains demonstrable without funding a wallet, while live pages remain live-only.
+- `evidence/comparison.json` is the comparative decision artifact: it keeps ordinary alerts as a threshold-only control and shows Anchor's materially different outputs—thesis-specific state, exact evidence, explicit uncertainty, wallet exposure and quote-only review—using labeled replay cases.

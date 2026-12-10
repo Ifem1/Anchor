@@ -1,15 +1,16 @@
 {
-  "verifiedAt": "2026-12-10T08:59:35Z",
+  "verifiedAt": "2026-12-10T10:02:10Z",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
     "status": "READY",
-    "deploymentCommit": "15d338f853f4a4f2b7e364f974233626b3296a9d",
-    "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed" }
+    "deploymentCommit": "17d7fb343b479a6f2361173eebd9dc683189d4fb",
+    "deploymentId": "dpl_9jnGrxib6XgftXk2pS5qaw6NDNjo",
+    "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed", "signedWalletDesktop": "passed", "signedWalletMobile": "passed" }
   },
-  "githubActions": { "workflow": "Anchor CI", "run": 9, "commit": "8ab4b4a2a5ae16599b900776462b0c49aa983081", "conclusion": "success" },
+  "githubActions": { "workflow": "Anchor CI", "run": 13, "commit": "17d7fb343b479a6f2361173eebd9dc683189d4fb", "conclusion": "success" },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
-    "deploymentId": "655e41552e404e498f4239faaeb5d686",
+    "deploymentId": "7d34445fada146b9b82ffda7938920a8",
     "scheduledHandler": true,
     "health": { "httpStatus": 200, "providersConfigured": true, "readOnly": true, "quoteOnly": true, "automatedTrading": false },
     "contractRoutes": { "corsDeletePreflight": "passed", "internalRouteWithoutSecret": 401, "liveMarket": 200, "quoteOnly": 200, "walletSplAndToken2022": 200, "walletScopedTransaction": 200 }
@@ -32,8 +33,16 @@
     "status": "completed",
     "selectedCount": 1,
     "completedCount": 1,
-    "breachedCount": 0,
-    "failures": []
+    "breachedCount": 1,
+    "failures": [],
+    "controlledLiveLifecycle": {
+      "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
+      "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
+      "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
+      "investigationStatus": "completed",
+      "mode": "controlled-live-integration",
+      "evidence": "CoinGecko live observations persisted by the autonomous Worker; deterministic fallback persisted after OpenAI output failed evidence validation."
+    }
   },
   "privacy": "No secrets, private keys, wallet funding, transaction construction, transaction broadcast or raw provider dumps are included in this evidence."
 }
