@@ -69,7 +69,7 @@ The public judge path is deliberately zero-budget: explore a real public address
 
 The source of truth for security, quotas, privacy and read-only guarantees is [docs/SECURITY.md](docs/SECURITY.md). The complete three-minute walkthrough, verification boundary and artifacts are in [docs/demo.md](docs/demo.md).
 
-Production evidence is intentionally split by deployment boundary: the public Vercel UI checks are recorded separately from the Cloudflare Worker/D1 rollout, and no live evaluation claim is made until the additive evaluation/quote migration is observed on the Worker.
+Production evidence is intentionally split by evidence mode: live Vercel/Worker/provider observations, controlled-live validation, and deterministic replay are recorded separately. The additive evaluation/quote migration is applied on the existing remote D1 database and the Worker deployment is independently verified in `evidence/production-verification.json`.
 
 ## Deployment
 
