@@ -11,7 +11,8 @@
       "publicWalletExplorerChromium": "passed",
       "mobilePublicJourney": "passed",
       "signedWalletDesktop": "passed",
-      "signedWalletMobile": "passed"
+      "signedWalletMobile": "passed",
+      "fullPlaywrightMatrix": "12 passed across Chromium and Firefox"
     }
   },
   "local": {
