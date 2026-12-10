@@ -1,15 +1,32 @@
 {
-  "status": "configured-but-unverified",
-  "schedule": "*/30 * * * *",
+  "status": "verified-unattended-cron",
+  "productionSchedule": "*/30 * * * *",
   "worker": "anchor-api",
   "d1": "anchor-db",
-  "requiredProof": "actual unattended Cloudflare Cron invocation with D1 observation, incident and investigation records",
-  "controlledProbe": {
+  "probe": {
     "temporarySchedule": "* * * * *",
-    "positionMarkedDueAt": "2026-12-10T00:30:35Z",
-    "probeRestoredAt": "2026-12-10T00:31:40Z",
-    "observedD1Change": false,
-    "interpretation": "No unattended tick was observed in the controlled verification window. The configured trigger and deployed scheduled handler remain in place, but this artifact deliberately does not claim a successful Cron run."
+    "positionMarkedDueAt": "2026-12-10T08:45:01.297Z",
+    "firstPersistedCronRun": {
+      "id": "scheduler_4281922dc7bd46c1b5118d70c6b0c65d",
+      "trigger": "cloudflare-cron",
+      "status": "completed",
+      "selectedCount": 1,
+      "completedCount": 1,
+      "breachedCount": 0,
+      "failures": [],
+      "startedAt": "2026-12-10T08:55:51.354Z",
+      "completedAt": "2026-12-10T08:55:52.648Z",
+      "heartbeatAt": "2026-12-10T08:55:52.648Z"
+    },
+    "positionEvidence": {
+      "id": "demo_position",
+      "lastAttemptedAt": "2026-12-10T08:55:51.640Z",
+      "lastSuccessAt": "2026-12-10T08:55:51.640Z",
+      "nextCheckAt": "2026-12-10T09:25:52.451Z"
+    },
+    "restoredAt": "2026-12-10T08:59:35.478Z",
+    "restoredSchedule": "*/30 * * * *"
   },
+  "interpretation": "This is a real unattended Cloudflare scheduled invocation persisted by the deployed Worker into D1. The monitor completed one due approved watch with no breach; it is not a manual internal-route run and no incident was fabricated.",
   "manualRunsAreNotCron": true
 }

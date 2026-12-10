@@ -12,6 +12,7 @@
 2. Paste a public Solana address and select **Explore address**. The live path reads Helius/Solana mainnet evidence and attaches CoinGecko context where the source covers the mint. Unknown values stay unknown.
 3. Select **Audit signature** with a confirmed public signature. The result is transaction evidence and token deltas; it does not claim fair execution without a saved contemporaneous quote.
 4. On a token card, use **check quote**. Jupiter output is labeled as an amount-specific estimate only; Anchor never constructs or broadcasts a transaction.
+5. Connect a Wallet Standard-compatible wallet with a message signature only, save a thesis, inspect the exact CoinGecko pool rule draft, approve it, and use the private timeline to pause/resume, export or delete the watch. The production smoke covers this flow without funding a wallet.
 
 ## Captured artifacts
 
@@ -20,5 +21,7 @@
 - [Desktop live wallet](../evidence/screenshots/anchor-live-wallet-desktop.png)
 - [Desktop investigation replay](../evidence/screenshots/anchor-replay-desktop.png)
 - [Demo video](../evidence/demo/anchor-demo.webm)
+- [Production verification](../evidence/production-verification.json)
+- [Unattended Cron/D1 evidence](../evidence/scheduler-run.json)
 
 The captured live wallet view uses a public mainnet fixture address. It is not presented as a user-owned wallet or as an investment recommendation.

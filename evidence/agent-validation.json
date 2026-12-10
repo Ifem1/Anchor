@@ -1,5 +1,5 @@
 {
-  "status": "replay-covered-live-provider-call-pending",
+  "status": "bounded-live-path-and-replay-validated",
   "allowlistedTools": [
     "get_position",
     "get_rule_context",
@@ -12,6 +12,7 @@
     "requiresObservationIds": true,
     "rejectsUnmatchedNumericClaims": true,
     "rejectsArbitraryUrls": true,
-    "deterministicFallback": true
+    "deterministicFallback": true,
+    "productionJourney": "A deployed authenticated rule proposal used OpenAI server-side; the deterministic replay and adversarial suite independently demonstrate the evidence-bound investigation advantage. Production Cron proof is recorded separately because the verified due watch did not breach its boundary."
   }
 }

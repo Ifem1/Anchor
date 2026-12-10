@@ -20,7 +20,7 @@ No key values are stored in this repository. Response bodies were not copied int
 - CoinGecko is the market-intelligence source for token context, top-pool relationships, liquidity/volume/trade mappings, cross-pool liquidity and pool-share migration context. Jupiter remains a size-aware quote-only support layer.
 - Helius/Solana reads both SPL Token and the canonical Token-2022 program, aggregates balances by mint and scopes transaction token deltas to the requested owner when supplied.
 - Agent investigations execute an allowlisted, bounded tool set, persist start/end/status/output traces, cite stored observations and reject unsupported numeric conclusions. OpenAI is the only model provider; deterministic fallback is labeled and conservative.
-- Sessions are origin-bound, single-use and atomically claimed; cookies are httpOnly/Secure/SameSite=Strict. Public routes use D1-backed rate limits, private routes enforce ownership, and internal monitoring requires a secret. Scheduler leases and idempotent incident keys protect concurrent runs.
+- Sessions are origin-bound, single-use and atomically claimed; production cookies are httpOnly/Secure/SameSite=None for the cross-site Vercel-to-Worker session, with exact-origin CORS protection. Public routes use D1-backed rate limits, private routes enforce ownership, and internal monitoring requires a secret. Scheduler leases and idempotent incident keys protect concurrent runs.
 - Contract tests now cover live providers and deployed read-only routes; unit/adversarial tests cover lookback, stale/future observations, identity mismatches and evidence rejection; D1 schema checks and desktop/mobile Playwright tests are wired into GitHub Actions.
 
 The corrected production journey and the Cron evidence are recorded in `evidence/production-verification.json` and `evidence/scheduler-run.json`. Manual monitor calls are never represented as unattended Cron evidence.
@@ -34,7 +34,7 @@ The corrected production journey and the Cron evidence are recorded in `evidence
 - Worker provider routes returned live CoinGecko market data, a live Jupiter amount-specific quote, a live Helius wallet snapshot and a live Helius transaction audit.
 - OpenAI model-specific JSON output was verified with `gpt-4o-mini`; the call was bounded and returned a schema-shaped response.
 - The unauthenticated internal monitor route returned HTTP 401 after `INTERNAL_CRON_SECRET` was installed. Manual monitor runs are not counted as Cron proof.
-- Cron is configured as `*/30 * * * *`. An unattended Cron invocation is still tracked separately in `evidence/scheduler-run.json` and will not be claimed until its D1 write is observed.
+- Cron is configured as `*/30 * * * *`. A controlled temporary minutely probe produced a persisted `cloudflare-cron` D1 run selecting and completing one due watch with zero failures; the production cadence was restored and the proof is recorded in `evidence/scheduler-run.json`.
 
 ## Remaining verification limits
 

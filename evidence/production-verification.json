@@ -1,0 +1,38 @@
+{
+  "verifiedAt": "2026-12-10T08:59:35Z",
+  "web": {
+    "url": "https://anchor-solana-agent.vercel.app",
+    "status": "READY",
+    "deploymentCommit": "15d338f853f4a4f2b7e364f974233626b3296a9d",
+    "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed" }
+  },
+  "worker": {
+    "url": "https://anchor-api.anchor-lifecycle.workers.dev",
+    "deploymentId": "655e41552e404e498f4239faaeb5d686",
+    "scheduledHandler": true,
+    "health": { "httpStatus": 200, "providersConfigured": true, "readOnly": true, "quoteOnly": true, "automatedTrading": false },
+    "contractRoutes": { "corsDeletePreflight": "passed", "internalRouteWithoutSecret": 401, "liveMarket": 200, "quoteOnly": 200, "walletSplAndToken2022": 200, "walletScopedTransaction": 200 }
+  },
+  "authenticatedJourney": {
+    "challengeAndVerify": true,
+    "replayRejected": true,
+    "cookieAttributes": "HttpOnly; SameSite=None; Secure",
+    "persistentPosition": true,
+    "openAiRuleProposal": true,
+    "ruleApprovalPauseResumeDelete": true,
+    "positionPauseResumeExportDelete": true,
+    "incidentList": true,
+    "logoutRevokedSession": true
+  },
+  "cron": {
+    "schedule": "*/30 * * * *",
+    "evidence": "evidence/scheduler-run.json",
+    "firstUnattendedDueRun": "2026-12-10T08:55:51.354Z",
+    "status": "completed",
+    "selectedCount": 1,
+    "completedCount": 1,
+    "breachedCount": 0,
+    "failures": []
+  },
+  "privacy": "No secrets, private keys, wallet funding, transaction construction, transaction broadcast or raw provider dumps are included in this evidence."
+}
