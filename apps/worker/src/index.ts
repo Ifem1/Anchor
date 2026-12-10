@@ -7,7 +7,7 @@ const APP_VERSION = "0.1.0";
 const NETWORK = "mainnet-beta";
 const JSON_LIMIT = 64_000;
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnHj9sQ6K9h";
+const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnH9sQ6K9h";
 const MAX_WALLET_TOKENS = 250;
 
 type JsonRecord = Record<string, unknown>;
@@ -77,7 +77,7 @@ async function rateLimit(request: Request, env: Env, scope: string, limit: numbe
 
 function base58Decode(value: string): Uint8Array {
   const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  const bytes = [0];
+  const bytes: number[] = [];
   for (const char of value) {
     const carryStart = alphabet.indexOf(char);
     if (carryStart < 0) throw new Error("Invalid base58");
