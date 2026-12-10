@@ -19,3 +19,4 @@ test-results/
 wallets/
 keypairs/
 evidence/raw/
+*.tsbuildinfo

@@ -54,6 +54,7 @@ export default function Home() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showReplay, setShowReplay] = useState(false);
 
   const api = async (path: string, init?: RequestInit) => {
     const result = await fetch(apiUrl + path, { ...init, credentials: "include", headers: { "content-type": "application/json", ...(init?.headers || {}) } });
@@ -178,7 +179,7 @@ export default function Home() {
                 <span className="replay-tag">labeled replay</span>
                 <div className="replay-title">See the full decision chain in 90 seconds.</div>
                 <p>Walk a deterministic incident from approved thesis to evidence report. No funding or browser session required.</p>
-                <button className="replay-button" onClick={() => { setActive("Investigations"); setNotice("Replay is labeled and deterministic. It is not a live Cron result."); }}>Open sample investigation <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button>
+                <button className="replay-button" onClick={() => { setShowReplay(true); setActive("Investigations"); setNotice("Replay is labeled and deterministic. It is not a live Cron result."); }}>Open sample investigation <ChevronRight size={12} style={{ verticalAlign: "middle" }} /></button>
               </div>
             </div>
           </section>
@@ -189,6 +190,21 @@ export default function Home() {
           <div className="flow" aria-label="Anchor decision lifecycle">
             {["Entry facts", "Your thesis", "Agent evidence", "Exit lens"].map((label, index) => <div className="flow-step" key={label}><div className="flow-number">{String(index + 1).padStart(2, "0")}</div><div className="flow-label">{label}</div></div>)}
           </div>
+
+          {showReplay && (
+            <section className="section replay-detail" aria-label="Labeled investigation replay">
+              <div className="section-header"><div><div className="eyebrow">Labeled replay · deterministic fixture</div><h2>From thesis breach to evidence-bound review</h2></div><button className="secondary-button" onClick={() => setShowReplay(false)}>close</button></div>
+              <div className="replay-grid">
+                <div className="replay-steps">
+                  <div className="replay-step"><div className="replay-step-index">01</div><div><div className="small-caps">Approved thesis</div><strong>Pool liquidity should not fall more than 25% in 24h.</strong><p>Metric: selected pool liquidity · missing evidence stays UNKNOWN.</p></div></div>
+                  <div className="replay-step"><div className="replay-step-index">02</div><div><div className="small-caps">Observed change</div><strong>$1,000 → $720 · 28% below baseline</strong><p><span className="evidence-pill">obs_baseline</span><span className="evidence-pill">obs_current</span></p></div></div>
+                  <div className="replay-step"><div className="replay-step-index">03</div><div><div className="small-caps">Bounded agent conclusion</div><strong>Supported breach; cause remains unknown.</strong><p>The report cites both observation IDs and refuses to invent a reason, actor or wallet impact.</p></div></div>
+                  <div className="replay-step"><div className="replay-step-index">04</div><div><div className="small-caps">Exit lens</div><strong>Refresh a size-aware Jupiter quote.</strong><p>A quote is an estimate only. No transaction is built, signed or broadcast.</p></div></div>
+                </div>
+                <div className="replay-report"><div className="small-caps">Why this beats an alert</div><div className="replay-report-title">A threshold tells you “below.” Anchor preserves why it matters.</div><ul><li>It compares the approved thesis with a time-bounded baseline.</li><li>It attaches every numeric claim to evidence IDs.</li><li>It separates supported deterioration from unknown causality.</li><li>It hands the review a quote-only next step, not a trade.</li></ul><div className="replay-disclosure">Replay data is not a mainnet observation and is never presented as one.</div></div>
+              </div>
+            </section>
+          )}
 
           <section className="section">
             <div className="section-header"><div><div className="eyebrow">Your command center</div><h2>Today, at a glance</h2></div><p>Last successful observation: {wallet ? fmtTime(wallet.observedAt) : "not started"}</p></div>

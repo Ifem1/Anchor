@@ -1,10 +1,12 @@
 {
-  "observedAt": "2026-12-09",
-  "status": "sanitized-live-spike",
+  "observedAt": "2026-12-10",
+  "status": "sanitized-live-and-deployed",
   "providers": {
     "coingecko": { "httpStatus": 200, "endpointFamily": "onchain token", "credentialExposed": false },
     "helius": { "httpStatus": 200, "method": "getVersion", "cluster": "mainnet-beta" },
     "jupiter": { "httpStatus": 200, "endpoint": "swap/v2/order", "takerOmitted": true, "transactionBuilt": false },
-    "openai": { "httpStatus": 200, "endpoint": "v1/models", "modelListReturned": true }
+    "openai": { "httpStatus": 200, "endpoint": "v1/chat/completions", "model": "gpt-4o-mini", "structuredJsonReturned": true },
+    "deployedWorker": { "httpStatus": 200, "healthConfiguredAllProviders": true, "readOnly": true, "quoteOnly": true, "automatedTrading": false },
+    "deployedWeb": { "status": "ready", "commit": "09aa0c2cf2eb29f54e28084bd611ee30638b8ae9" }
   }
 }

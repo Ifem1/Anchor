@@ -136,6 +136,17 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .flow-step:not(:last-child):after { content: ""; position: absolute; top: 13px; left: calc(50% + 22px); width: calc(100% - 44px); border-top: 1px solid #dfe7e1; }
 .flow-number { position: relative; z-index: 1; width: 27px; height: 27px; margin: 0 auto 9px; border: 1px solid #d7e4da; border-radius: 50%; background: var(--cream); color: #63937b; display: grid; place-items: center; font-size: 10px; font-weight: 800; }
 .flow-label { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: #85918e; font-weight: 800; }
+.replay-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: 14px; }
+.replay-steps { display: grid; gap: 10px; }
+.replay-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.72); }
+.replay-step-index { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #eaf6ef; color: #27845f; font-size: 10px; font-weight: 800; }
+.replay-step strong { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; }
+.replay-step p { margin: 7px 0 0; color: #879193; font-size: 11px; line-height: 1.45; }
+.evidence-pill { display: inline-flex; margin-right: 5px; padding: 4px 6px; border-radius: 5px; color: #4e6ecb; background: #eef2ff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; }
+.replay-report { padding: 22px; border-radius: 18px; color: #fff; background: var(--ink); }
+.replay-report-title { margin-top: 14px; font-size: 24px; line-height: 1.05; letter-spacing: -.055em; font-weight: 800; }
+.replay-report ul { margin: 20px 0; padding-left: 17px; color: #b6c6c7; font-size: 12px; line-height: 1.6; }
+.replay-disclosure { padding-top: 13px; border-top: 1px solid rgba(255,255,255,.14); color: #9db3b1; font-size: 10px; line-height: 1.45; }
 .alert { border-radius: 12px; background: #fff4df; color: #9c7441; padding: 11px 13px; font-size: 11px; line-height: 1.45; }
 .error-alert { border-radius: 12px; background: #fff0eb; color: #a95542; padding: 11px 13px; font-size: 11px; line-height: 1.45; }
 .loading { color: #8c9997; font-size: 12px; }
@@ -155,6 +166,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .content { padding: 34px 26px 90px; }
   .topbar { padding: 0 26px; }
   .hero-grid, .workspace-grid { grid-template-columns: 1fr; }
+  .replay-grid { grid-template-columns: 1fr; }
   .replay-card { min-height: 170px; }
   .replay-title { max-width: 360px; }
 }
@@ -173,6 +185,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .metric { padding: 14px; }
   .metric-value { font-size: 21px; }
   .positions-grid { grid-template-columns: 1fr; }
+  .replay-report-title { font-size: 22px; }
   .flow { gap: 2px; }
   .flow-step { padding: 0 2px; }
   .flow-step:not(:last-child):after { left: calc(50% + 15px); width: calc(100% - 30px); }

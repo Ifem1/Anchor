@@ -13,12 +13,22 @@ This file separates documented expectations from actual verification. It is inte
 
 No key values are stored in this repository. Response bodies were not copied into evidence; only sanitized shape and status metadata are retained.
 
-## Not yet verified
+## Verified deployment evidence on 2026-12-10 UTC
 
-- The actual Cloudflare account has not yet been given a Wrangler CLI session; deployment uses the authorized Cloudflare connector/API when available.
-- A deployed Cron invocation, D1 write, and public URL are not complete until deployment evidence is added.
-- Wallet and transaction endpoints require a real public address/signature supplied by the user or a stable live fixture; the product keeps unknown history explicit.
-- OpenAI model choice and cost ceiling are configured through environment variables and must be confirmed by a bounded structured call during deployment tests.
+- Public Worker: `https://anchor-api.anchor-lifecycle.workers.dev`.
+- Public web app: `https://anchor-solana-agent.vercel.app`.
+- Cloudflare D1 database `anchor-db` is bound to the Worker and the initial schema was applied remotely.
+- Worker health returned HTTP 200 with all four provider secrets and D1 configured; the response also confirmed `readOnly: true`, `quoteOnly: true`, and `automatedTrading: false`.
+- Worker provider routes returned live CoinGecko market data, a live Jupiter amount-specific quote, a live Helius wallet snapshot and a live Helius transaction audit.
+- OpenAI model-specific JSON output was verified with `gpt-4o-mini`; the call was bounded and returned a schema-shaped response.
+- The unauthenticated internal monitor route returned HTTP 401 after `INTERNAL_CRON_SECRET` was installed. Manual monitor runs are not counted as Cron proof.
+- Cron is configured as `*/30 * * * *`. An unattended Cron invocation is still tracked separately in `evidence/scheduler-run.json` and will not be claimed until its D1 write is observed.
+
+## Remaining verification limits
+
+- Wallet and transaction checks use public mainnet data; no user wallet was funded or requested.
+- A concrete live signature audit is recorded only for a public fixture; private ownership is never inferred from address entry.
+- Exact provider quota and CoinGecko Analyst entitlement should continue to be monitored in production.
 
 ## Product decisions
 
