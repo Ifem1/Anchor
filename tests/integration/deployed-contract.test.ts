@@ -16,6 +16,12 @@ describe("deployed Worker contract gate", () => {
     expect(healthJson.quoteOnly).toBe(true);
     expect(healthJson.automatedTrading).toBe(false);
 
+    const preflight = await fetch(api + "/v1/positions/example", { method: "OPTIONS", headers: { origin: "https://anchor-solana-agent.vercel.app", "access-control-request-method": "DELETE" } });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-methods") || "").toContain("DELETE");
+    const internal = await fetch(api + "/internal/monitor", { method: "POST" });
+    expect(internal.status).toBe(401);
+
     const market = await fetch(api + "/v1/market/" + wrappedSol);
     expect(market.status).toBe(200);
     const marketJson = await market.json() as { attribution: string; pools: unknown[] };

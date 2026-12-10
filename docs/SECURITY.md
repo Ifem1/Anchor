@@ -4,9 +4,11 @@
 - CORS accepts only ALLOWED_ORIGINS; JSON bodies are size-limited and validated before provider calls.
 - Provider URLs are constants selected by server configuration. Model output cannot provide a URL.
 - The production code has no private-key parsing, transaction construction, sendTransaction, Jupiter /execute or /submit.
-- Sessions are opaque, random, httpOnly cookies with SameSite=Lax and expiry. Signed login challenges are one-use, short-lived and origin-bound; address analysis itself does not imply ownership.
+- Sessions are opaque, random, httpOnly cookies with `SameSite=None; Secure` in production because the Vercel and Worker domains are cross-site (local development uses `Lax`). Exact-origin CORS and the origin-bound challenge protect state-changing requests. Signed Ed25519 login challenges are one-use, short-lived and atomically claimed; address analysis itself does not imply ownership.
 - Public routes never return private notes, rules or incidents. Private writes require a session and ownership checks.
-- Scheduler writes are protected by a secret internal header and a D1 lease. Duplicate cycles merge by position/rule/window idempotency.
+- Scheduler writes are protected by Cloudflare's scheduled handler, a D1 lease and a persisted `scheduler_runs` ledger. The manual monitor route requires the separate internal secret and is never counted as Cron proof. Duplicate cycles merge by position/rule/window idempotency.
+- Provider and public lookup routes use D1-backed IP buckets; model calls and agent tools are bounded, server-side and allowlisted. Model output cannot select URLs, tools, evidence IDs or mutations outside the validated contract.
+- Wallet and transaction adapters validate Base58 byte lengths. SPL Token and canonical Token-2022 accounts are fetched separately and aggregated by mint; transaction deltas can be scoped to the requested token-account owner.
 - Raw provider dumps and secrets are excluded from Git. Evidence files contain only sanitized shapes and derived observations permitted for reproduction.
 - User-facing copy avoids guarantees, safe labels, unproven actor attribution, reconstructed historical proceeds and financial advice.
 

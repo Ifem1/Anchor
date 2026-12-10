@@ -14,4 +14,4 @@ Observed 2026-12-09 to 2026-12-10 UTC from the managed environment and deployed 
 | Deployed Worker | GET /v1/wallet/{public-address} | 200 | Helius SOL balance, token count and observed slot | live wallet evidence |
 | Deployed Worker | GET /v1/transactions/{public-signature} | 200 | confirmed status, fee, delta list and fairness disclosure | transaction reconciliation |
 
-These checks prove access and response shape only. They do not prove a complete wallet history, a historical fair-execution benchmark or an unattended scheduled run.
+These checks prove live access, response shape and the read-only provider boundary. They do not prove a complete wallet history or a historical fair-execution benchmark. The authenticated lifecycle and unattended scheduler evidence are recorded separately.

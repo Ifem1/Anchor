@@ -2,7 +2,7 @@
 
 This file separates documented expectations from actual verification. It is intentionally conservative.
 
-## Observed live on 2026-12-09 UTC
+## Observed live on 2026-12-09 to 2026-12-10 UTC
 
 | Provider | Check | Result |
 | --- | --- | --- |
@@ -12,6 +12,18 @@ This file separates documented expectations from actual verification. It is inte
 | OpenAI | GET /v1/models | HTTP 200; model list returned. The runtime uses the configured model only after a model-specific call succeeds. |
 
 No key values are stored in this repository. Response bodies were not copied into evidence; only sanitized shape and status metadata are retained.
+
+## Independent-review remediations
+
+- The frontend now owns the complete private journey: Wallet Standard-compatible signed session, persistent positions, thesis note, exact CoinGecko pool rule proposal, approval, pause/resume/delete, export, incident list and decision timeline.
+- Baselines are selected by the nearest observation at or before the approved lookback target with an explicit tolerance. Current freshness is evaluated from receipt time; historical baselines are not incorrectly rejected because their receipt is old. Metric, mint and exact pool identity must match.
+- CoinGecko is the market-intelligence source for token context, top-pool relationships, liquidity/volume/trade mappings, cross-pool liquidity and pool-share migration context. Jupiter remains a size-aware quote-only support layer.
+- Helius/Solana reads both SPL Token and the canonical Token-2022 program, aggregates balances by mint and scopes transaction token deltas to the requested owner when supplied.
+- Agent investigations execute an allowlisted, bounded tool set, persist start/end/status/output traces, cite stored observations and reject unsupported numeric conclusions. OpenAI is the only model provider; deterministic fallback is labeled and conservative.
+- Sessions are origin-bound, single-use and atomically claimed; cookies are httpOnly/Secure/SameSite=Strict. Public routes use D1-backed rate limits, private routes enforce ownership, and internal monitoring requires a secret. Scheduler leases and idempotent incident keys protect concurrent runs.
+- Contract tests now cover live providers and deployed read-only routes; unit/adversarial tests cover lookback, stale/future observations, identity mismatches and evidence rejection; D1 schema checks and desktop/mobile Playwright tests are wired into GitHub Actions.
+
+The corrected production journey and the Cron evidence are recorded in `evidence/production-verification.json` and `evidence/scheduler-run.json`. Manual monitor calls are never represented as unattended Cron evidence.
 
 ## Verified deployment evidence on 2026-12-10 UTC
 

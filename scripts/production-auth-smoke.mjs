@@ -48,11 +48,15 @@ assertOk(challenge, 200, "challenge");
 const signature = base58Encode(sign(null, Buffer.from(challenge.body.message), privateKey));
 const verified = await request("/v1/auth/verify", { method: "POST", body: JSON.stringify({ challengeId: challenge.body.challengeId, address, signature }) });
 assertOk(verified, 200, "verify");
-const cookie = verified.response.headers.get("set-cookie")?.split(";")[0];
+const setCookie = verified.response.headers.get("set-cookie") || "";
+if (!setCookie.includes("HttpOnly") || !setCookie.includes("SameSite=None") || !setCookie.includes("Secure")) throw new Error("production session cookie is missing cross-site security attributes");
+const cookie = setCookie.split(";")[0];
 if (!cookie) throw new Error("verify did not issue a session cookie");
 
 const session = await request("/v1/auth/session", {}, cookie);
 assertOk(session, 200, "session");
+const replay = await request("/v1/auth/verify", { method: "POST", body: JSON.stringify({ challengeId: challenge.body.challengeId, address, signature }) });
+assertOk(replay, 401, "challenge replay rejection");
 const created = await request("/v1/positions", { method: "POST", body: JSON.stringify({ walletAddress: address, mint, label: "production smoke", thesisText: "Investigate meaningful liquidity deterioration with evidence." }) }, cookie);
 assertOk(created, 201, "position create");
 const positionId = created.body.positionId;

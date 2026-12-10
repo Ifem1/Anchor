@@ -143,7 +143,7 @@ function getCookie(request: Request, name: string): string | null {
 }
 
 function sessionCookie(value: string, secure: boolean): string {
-  return "anchor_session=" + encodeURIComponent(value) + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800" + (secure ? "; Secure" : "") + "; Priority=High";
+  return "anchor_session=" + encodeURIComponent(value) + "; HttpOnly; " + (secure ? "SameSite=None; Secure" : "SameSite=Lax") + "; Path=/; Max-Age=604800; Priority=High";
 }
 
 async function sessionUser(request: Request, env: Env): Promise<{ userId: string; address: string } | null> {
@@ -589,7 +589,8 @@ async function handleVerify({ request, env }: RequestContext, origin?: string): 
 async function handleLogout({ request, env }: RequestContext, origin?: string): Promise<Response> {
   const token = getCookie(request, "anchor_session");
   if (token) await env.DB.prepare("UPDATE wallet_sessions SET revoked_at = ?1 WHERE id = ?2").bind(nowIso(), token).run();
-  return response({ loggedOut: true }, 200, origin, { "set-cookie": "anchor_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" + (new URL(request.url).protocol === "https:" ? "; Secure" : "") + "; Priority=High" });
+  const secure = new URL(request.url).protocol === "https:";
+  return response({ loggedOut: true }, 200, origin, { "set-cookie": "anchor_session=; HttpOnly; " + (secure ? "SameSite=None; Secure" : "SameSite=Lax") + "; Path=/; Max-Age=0; Priority=High" });
 }
 
 async function handleSession({ request, env }: RequestContext, origin?: string): Promise<Response> {
@@ -987,7 +988,7 @@ async function route(context: RequestContext): Promise<Response> {
   const origin = request.headers.get("origin") || undefined;
   if (request.method === "OPTIONS") {
     if (origin && !origins(env).has(origin)) return new Response(null, { status: 403 });
-    return new Response(null, { status: 204, headers: { "access-control-allow-origin": origin || "*", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, x-anchor-cron-secret", "access-control-allow-methods": "GET,POST,PATCH,OPTIONS", "access-control-max-age": "600" } });
+    return new Response(null, { status: 204, headers: { "access-control-allow-origin": origin || "*", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, x-anchor-cron-secret", "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS", "access-control-max-age": "600" } });
   }
   if (!isSameOrigin(request, env)) return error("Origin is not allowed.", 403, origin);
   try {

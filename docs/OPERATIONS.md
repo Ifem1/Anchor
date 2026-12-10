@@ -2,7 +2,7 @@
 
 ## Schedule
 
-The Worker has a */30 * * * * Cron Trigger. Each invocation is bounded by MAX_AGENT_TOOL_CALLS_PER_RUN, per-user position caps and an idempotent D1 lease. A Cron tick is an attempt, not a guarantee that every watch completed. The UI exposes the last attempted and last successful check.
+The Worker has a `*/30 * * * *` Cron Trigger. Each invocation is bounded by `MAX_AGENT_TOOL_CALLS_PER_RUN`, per-user position caps and an idempotent D1 lease. Every scheduled attempt writes a timestamped `scheduler_runs` row before selecting due watches; failures and heartbeats remain queryable in D1. A Cron tick is an attempt, not a guarantee that every watch completed. The UI exposes the last attempted and last successful check.
 
 ## Degraded behavior
 
@@ -10,11 +10,11 @@ The Worker has a */30 * * * * Cron Trigger. Each invocation is bounded by MAX_AG
 - Helius gap: holdings and transaction facts become incomplete; do not claim unchanged exposure.
 - Jupiter no route: exit accessibility is unknown; market monitoring continues.
 - OpenAI timeout or schema failure: publish a deterministic fact-only investigation marked investigation pending.
-- Missed Cron: show the last completed run and next planned attempt.
+- Missed Cron: show the last completed run and next planned attempt. Do not turn a missing run into a safe/zero result; inspect the scheduler ledger and Cloudflare Worker Logs.
 
 ## Quotas
 
-Requests are cached/coalesced by mint/pool within a cycle. Provider calls are bounded and no raw data resale endpoint is exposed. The Analyst access sunset is shown in the UI with a reduced-data mode plan after 31 Dec 2026.
+Requests are bounded by D1-backed public-route buckets, per-user watch caps, a ten-position scheduler batch and `MAX_AGENT_TOOL_CALLS_PER_RUN` / `MAX_AGENT_MODEL_CALLS_PER_RUN`. Provider calls are coalesced by mint/pool within a cycle and no raw data resale endpoint is exposed. The Analyst access sunset is shown in the UI with a reduced-data mode plan after 31 Dec 2026.
 
 ## Secret rotation
 

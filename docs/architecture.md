@@ -14,7 +14,7 @@ Anchor has two deployable surfaces and one shared evidence model.
 
 ## Trust boundaries
 
-The browser never receives an upstream key. Public exploration is rate limited and has no access to private notes. Authenticated persistence is session-bound; the typed public address is not treated as proof of wallet ownership. The optional signed login flow binds a one-use challenge to an address and origin. A future Wallet Standard client can submit the signature; no transfer signature is accepted.
+The browser never receives an upstream key. Public exploration is rate limited and has no access to private notes. Authenticated persistence is session-bound; the typed public address is not treated as proof of wallet ownership. The Wallet Standard-compatible client signs only a one-use read-only challenge bound to an address and origin; no transfer signature is accepted.
 
 The Worker owns provider adapters, normalized observations, rule evaluation and incident writes. The LLM receives only minimal sanitized observations and an allowlisted tool contract. It cannot choose arbitrary URLs, access SQL, mutate rules, sign, broadcast or execute.
 
