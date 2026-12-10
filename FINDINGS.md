@@ -61,3 +61,9 @@ The corrected production journey and the Cron evidence are recorded in `evidence
 - The final local and production checks are recorded in `evidence/production-verification.json`: lint, typecheck, 28-test unit/adversarial/replay suite, D1 schema, scheduler concurrency, read-only guard, fresh build, 12-test Chromium/Firefox matrix, live deployed contract gate and authenticated production lifecycle all pass.
 - Wrangler authenticated successfully using the environment-only token. Remote migration `0005_evaluation_quote_provenance.sql` is applied, Worker deployment `4a203936-7cc1-4430-8bd1-e1f597c8eafc` is live, `/v1/notifications` is served, and the existing `*/30 * * * *` scheduled handler remains active. A post-deploy incident-list D1 column mismatch was detected by the production smoke, fixed in source and redeployed; it is included in the final verification record.
 - Evidence remains separated: live mainnet/provider and deployed Cron observations are distinct from controlled-live validation and deterministic replay. No secret value, wallet funding, transaction construction or broadcast is included.
+
+## Post-rollout Cron and D1 verification — 2026-12-10 UTC
+
+- The first post-deployment due cycle is independently persisted in D1 as scheduler run `scheduler_eaecfb9a353a408790116ab3b772f0ee` (`cloudflare-cron`, completed, 1/1 selected/completed, 1 breach, zero failures).
+- Evaluation `evaluation_be576ae2ab6e46679763e16c7104e5de` links to that scheduler run and stores the exact CoinGecko observation IDs, baseline/current values, complete pool coverage and timestamp. The incident notification is persisted separately and remains unread until the authenticated owner acknowledges it.
+- Investigation `run_1ceadf8f5bcd48c0b47cf7d7a9797bed` is a live unattended OpenAI validation with five bounded calls, two observation references and `anchor.report.v1` schema validation. This closes the prior boundary where only pre-rollout Cron rows were available.

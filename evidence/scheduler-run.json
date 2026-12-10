@@ -1,8 +1,25 @@
 {
-  "status": "verified-unattended-cron-and-strict-controlled-live-investigation",
+  "status": "verified-post-rollout-unattended-cron-and-strict-controlled-live-investigation",
   "productionSchedule": "*/30 * * * *",
   "worker": "anchor-api",
   "d1": "anchor-db",
+  "workerDeployment": "4a203936-7cc1-4430-8bd1-e1f597c8eafc",
+  "remoteMigration": "0005_evaluation_quote_provenance.sql applied",
+  "postRolloutUnattendedProof": {
+    "schedulerRunId": "scheduler_eaecfb9a353a408790116ab3b772f0ee",
+    "trigger": "cloudflare-cron",
+    "status": "completed",
+    "selectedCount": 1,
+    "completedCount": 1,
+    "breachedCount": 1,
+    "failures": [],
+    "startedAt": "2026-12-10T16:00:21.194Z",
+    "completedAt": "2026-12-10T16:00:44.334Z",
+    "resourceTelemetry": {"wallClockMs": 22525, "d1QueriesEstimated": 46, "providerRequestsEstimated": 4, "cpuBudgetMs": 30000},
+    "evaluation": {"id": "evaluation_be576ae2ab6e46679763e16c7104e5de", "state": "BREACHED", "schedulerRunId": "scheduler_eaecfb9a353a408790116ab3b772f0ee", "baselineObservationId": "obs_43c58d774bcd4269aea88f5f16653fec", "currentObservationId": "obs_84a691e6aeeb43ec8d6537df331e5c91", "baselineValue": 1757585117.3638, "currentValue": 1731702363.018, "changePct": -1.4726316290514383, "coverageStatus": "complete", "createdAt": "2026-12-10T16:00:21.809Z"},
+    "investigation": {"runId": "run_1ceadf8f5bcd48c0b47cf7d7a9797bed", "status": "validated", "trigger": "cloudflare-cron", "model": "gpt-4o-mini", "validation": {"ok": true, "mode": "openai", "schemaVersion": "anchor.report.v1"}, "boundedToolCalls": 5, "observationReferences": 2},
+    "notificationId": "notification_91d864877bcf4fb48463939763174534"
+  },
   "unattendedCronProof": {
     "schedulerRunId": "scheduler_eb79bf176cf94b84b60f845ec5b57c61",
     "trigger": "cloudflare-cron",

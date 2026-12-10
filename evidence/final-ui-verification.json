@@ -1,10 +1,10 @@
 {
-  "verifiedAt": "2026-12-10T13:23:44Z",
-  "commit": "94b97ca3d5946141ffa275ca245d92dd6049965c",
+  "verifiedAt": "2026-12-10T16:01:00Z",
+  "commit": "f16187d4060fe98e50565f44482f9fee6e45db21",
   "boundary": "final-ui-refinement",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
-    "deployment": "dpl_5KLwq2DpEGd8SZniFK7xFQ6PPYm6",
+    "deployment": "dpl_C8UFckc6gy84gkdZoDqUfEhPBTXn",
     "ready": true,
     "checks": {
       "desktopReplay": "passed",
@@ -26,17 +26,18 @@
     "freshBuildReplay": "passed"
   },
   "githubActions": {
-    "run": 28,
-    "commit": "e71863686b34750c3f8b0239204a3b298f1c4df4",
+    "run": 30,
+    "commit": "f16187d4060fe98e50565f44482f9fee6e45db21",
     "conclusion": "success"
   },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
-    "lastObservedDeployment": "506621d84e3c4de2b342bb4d4cd986e5",
-    "newNotificationsRouteObserved": "404",
-    "interpretation": "The new Worker upload and D1 migration were not observed from the available Cloudflare control-plane connection. The public UI and local Worker/D1 checks are not evidence that the new backend is live."
+    "lastObservedDeployment": "4a203936-7cc1-4430-8bd1-e1f597c8eafc",
+    "newNotificationsRouteObserved": "authenticated incident/notification listing passed",
+    "remoteMigrationObserved": "0005_evaluation_quote_provenance.sql applied",
+    "interpretation": "The existing Worker and D1 rollout is live and independently verified; live, controlled-live and replay evidence remain distinct."
   },
-  "submissionStatus": "backend-rollout-pending",
+  "submissionStatus": "production-rollout-verified",
   "evidenceModes": {
     "live": "Public browser and provider checks against the deployed aliases.",
     "controlledLive": "Previously recorded strict provider/investigation verification remains in production-verification.json and scheduler-run.json.",

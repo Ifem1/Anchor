@@ -1,11 +1,11 @@
 {
-  "verifiedAt": "2026-12-10T11:18:00Z",
-  "commit": "21fd9cc29c306a6d14ec7126e22356fbe1743f82",
+  "verifiedAt": "2026-12-10T16:01:00Z",
+  "commit": "f16187d4060fe98e50565f44482f9fee6e45db21",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
     "status": "READY",
-    "deploymentCommit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
-    "deploymentId": "dpl_9mrK2967nZ9EzbykLQu1WasApbDY",
+    "deploymentCommit": "f16187d4060fe98e50565f44482f9fee6e45db21",
+    "deploymentId": "dpl_C8UFckc6gy84gkdZoDqUfEhPBTXn",
     "playwright": {
       "chromium": "6 passed",
       "firefox": "6 passed",
@@ -16,15 +16,17 @@
   },
   "githubActions": {
     "workflow": "Anchor CI",
-    "run": 19,
-    "commit": "21fd9cc29c306a6d14ec7126e22356fbe1743f82",
+    "run": 30,
+    "commit": "f16187d4060fe98e50565f44482f9fee6e45db21",
     "conclusion": "success",
     "coverage": ["lint", "typecheck", "unit/adversarial", "D1", "scheduler concurrency", "read-only guard", "fresh production build", "Chromium/Firefox Playwright"]
   },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
-    "deploymentId": "506621d84e3c4de2b342bb4d4cd986e5",
-    "deploymentAnnotation": "Anchor 10fd7dc final hardening",
+    "deploymentId": "4a203936-7cc1-4430-8bd1-e1f597c8eafc",
+    "deploymentAnnotation": "Fix authenticated incident and notification listing",
+    "remoteMigration": "0005_evaluation_quote_provenance.sql applied; no migrations pending",
+    "cronSchedule": "*/30 * * * *",
     "scheduledHandler": true,
     "health": {
       "httpStatus": 200,
@@ -38,10 +40,10 @@
       "reducedDataMode": false
     },
     "contractRoutes": {
-      "liveProviderContracts": "3 passed",
-      "internalRouteWithoutSecret": "401; temporary verification route removed and returns 404",
+      "liveProviderContracts": "deployed contract gate passed (2 tests; optional direct-provider test skipped)",
+      "internalRouteWithoutSecret": "401",
       "liveMarket": 200,
-      "quoteOnly": 200,
+      "quoteOnly": "200; live no-route response persisted with exact wallet/mint/raw amount and 60-second expiry",
       "walletSplAndToken2022": 200,
       "walletScopedTransaction": 200
     }
@@ -56,14 +58,17 @@
     "positionPauseResumeExportDelete": true,
     "incidentList": true,
     "logoutRevokedSession": true,
-    "productionSmoke": "passed"
+    "productionSmoke": "passed after post-deploy incident-list regression fix",
+    "frontendBackendCrossSite": "passed from the public Vercel origin against the public Worker"
   },
   "cron": {
     "schedule": "*/30 * * * *",
     "evidence": "evidence/scheduler-run.json",
-    "unattendedBreachRun": "scheduler_eb79bf176cf94b84b60f845ec5b57c61",
-    "unattendedInvestigation": "run_6b317343fa9a4beda539ff95134e43d6",
-    "unattendedInvestigationOutcome": "deterministic fallback after invalid model percentage was rejected",
+    "unattendedBreachRun": "scheduler_eaecfb9a353a408790116ab3b772f0ee",
+    "unattendedInvestigation": "run_1ceadf8f5bcd48c0b47cf7d7a9797bed",
+    "unattendedInvestigationOutcome": "validated OpenAI investigation after deterministic evaluation; five bounded tool calls and two observation references",
+    "unattendedEvaluation": {"id": "evaluation_be576ae2ab6e46679763e16c7104e5de", "state": "BREACHED", "schedulerRunId": "scheduler_eaecfb9a353a408790116ab3b772f0ee", "coverage": "complete", "createdAt": "2026-12-10T16:00:21.809Z"},
+    "postRolloutRun": {"status": "completed", "selectedCount": 1, "completedCount": 1, "breachedCount": 1, "failures": [], "startedAt": "2026-12-10T16:00:21.194Z", "completedAt": "2026-12-10T16:00:44.334Z", "resourceTelemetry": {"wallClockMs": 22525, "d1QueriesEstimated": 46, "providerRequestsEstimated": 4, "cpuBudgetMs": 30000}},
     "strictControlledInvestigation": "run_c923fbb2092843aa96deba338510ce3a",
     "strictControlledValidation": "validated / openai / anchor.report.v1"
   },
