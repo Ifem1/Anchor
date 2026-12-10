@@ -369,20 +369,20 @@ async function walletSnapshot(env: Env, address: string): Promise<JsonRecord> {
 
 type TokenBalance = { mint: string; owner?: string; amount: string; decimals: number };
 
-function tokenBalances(value: unknown, owner?: string): TokenBalance[] {
+function tokenBalances(value: unknown, walletOwner?: string): TokenBalance[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): TokenBalance[] => {
     if (!item || typeof item !== "object") return [];
     const x = item as JsonRecord;
     const mint = typeof x.mint === "string" ? x.mint : null;
-    const owner = typeof x.owner === "string" ? x.owner : undefined;
+    const tokenOwner = typeof x.owner === "string" ? x.owner : undefined;
     const ui = x.uiTokenAmount;
     if (!mint || !ui || typeof ui !== "object") return [];
     const amount = typeof (ui as JsonRecord).amount === "string" ? (ui as JsonRecord).amount as string : null;
     const decimals = numeric((ui as JsonRecord).decimals);
     if (!amount || decimals === null) return [];
-    if (owner && x.owner !== owner) return [];
-    return [{ mint, owner: typeof x.owner === "string" ? x.owner : undefined, amount, decimals }];
+    if (walletOwner && tokenOwner !== walletOwner) return [];
+    return [{ mint, owner: tokenOwner, amount, decimals }];
   });
 }
 
@@ -747,6 +747,20 @@ async function handleRulePatch({ request, env }: RequestContext, ruleId: string,
   return response({ ruleId, status }, 200, origin);
 }
 
+async function handleRuleDelete({ request, env }: RequestContext, ruleId: string, origin?: string): Promise<Response> {
+  const session = await sessionUser(request, env);
+  if (!session) return error("A verified wallet session is required.", 401, origin);
+  const row = await env.DB.prepare("SELECT r.id, r.position_id, r.status FROM rule_versions r JOIN watched_positions p ON p.id = r.position_id WHERE r.id = ?1 AND p.user_id = ?2").bind(ruleId, session.userId).first<{ id: string; position_id: string; status: string }>();
+  if (!row) return error("Rule not found.", 404, origin);
+  const now = nowIso();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO audit_events (id, user_id, action, target_type, target_id, created_at, metadata_json) VALUES (?1, ?2, 'rule_deleted', 'rule', ?3, ?4, ?5)").bind(id("audit"), session.userId, ruleId, now, JSON.stringify({ previousStatus: row.status })),
+    env.DB.prepare("DELETE FROM rule_versions WHERE id = ?1").bind(ruleId),
+  ]);
+  await addTimeline(env, row.position_id, "rule_deleted", "Monitoring rule deleted by the wallet owner.", [], { ruleId, previousStatus: row.status });
+  return response({ ruleId, deleted: true }, 200, origin);
+}
+
 async function handleTimeline({ request, env }: RequestContext, positionId: string, origin?: string): Promise<Response> {
   const session = await sessionUser(request, env);
   if (!session) return error("A verified wallet session is required.", 401, origin);
@@ -1018,6 +1032,7 @@ async function route(context: RequestContext): Promise<Response> {
     if (approveMatch && request.method === "POST") return await handleApprove(context, decodeURIComponent(approveMatch[1]), origin);
     const rulePatchMatch = url.pathname.match(/^\/v1\/rules\/([^/]+)$/);
     if (rulePatchMatch && request.method === "PATCH") return await handleRulePatch(context, decodeURIComponent(rulePatchMatch[1]), origin);
+    if (rulePatchMatch && request.method === "DELETE") return await handleRuleDelete(context, decodeURIComponent(rulePatchMatch[1]), origin);
     const timelineMatch = url.pathname.match(/^\/v1\/timeline\/([^/]+)$/);
     if (timelineMatch && request.method === "GET") return await handleTimeline(context, decodeURIComponent(timelineMatch[1]), origin);
     if (url.pathname === "/v1/incidents" && request.method === "GET") return await handleIncidents(context, origin);

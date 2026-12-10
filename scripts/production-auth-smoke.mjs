@@ -66,6 +66,10 @@ try {
   assertOk(proposal, 201, "rule propose");
   const approved = await request(`/v1/rules/${proposal.body.ruleId}/approve`, { method: "POST", body: "{}" }, cookie);
   assertOk(approved, 200, "rule approve");
+  const rulePaused = await request(`/v1/rules/${proposal.body.ruleId}`, { method: "PATCH", body: JSON.stringify({ action: "pause" }) }, cookie);
+  assertOk(rulePaused, 200, "rule pause");
+  const ruleResumed = await request(`/v1/rules/${proposal.body.ruleId}`, { method: "PATCH", body: JSON.stringify({ action: "resume" }) }, cookie);
+  assertOk(ruleResumed, 200, "rule resume");
   const paused = await request(`/v1/positions/${positionId}`, { method: "PATCH", body: JSON.stringify({ action: "pause" }) }, cookie);
   assertOk(paused, 200, "position pause");
   const resumed = await request(`/v1/positions/${positionId}`, { method: "PATCH", body: JSON.stringify({ action: "resume" }) }, cookie);
@@ -73,10 +77,19 @@ try {
   const exported = await request(`/v1/positions/${positionId}/export`, {}, cookie);
   assertOk(exported, 200, "position export");
   if (!exported.body.rules?.length || !exported.body.timeline?.length) throw new Error("export did not include persisted rule and timeline");
-  console.log(JSON.stringify({ authenticated: true, persisted: true, proposed: true, approved: true, paused: true, resumed: true, exported: true }));
+  const ruleDeleted = await request(`/v1/rules/${proposal.body.ruleId}`, { method: "DELETE" }, cookie);
+  assertOk(ruleDeleted, 200, "rule delete");
+  const incidents = await request("/v1/incidents", {}, cookie);
+  assertOk(incidents, 200, "incidents list");
+  console.log(JSON.stringify({ authenticated: true, persisted: true, proposed: true, approved: true, rulePaused: true, ruleResumed: true, paused: true, resumed: true, exported: true, ruleDeleted: true, incidentsListed: true }));
 } finally {
   const deleted = await request(`/v1/positions/${positionId}`, { method: "DELETE" }, cookie);
   assertOk(deleted, 200, "position delete");
   const loggedOut = await request("/v1/auth/logout", { method: "POST", body: "{}" }, cookie);
   assertOk(loggedOut, 200, "logout");
 }
+const deletedDetail = await request(`/v1/positions/${positionId}`, {}, cookie);
+assertOk(deletedDetail, 401, "deleted position access after logout");
+const afterLogout = await request("/v1/auth/session", {}, cookie);
+assertOk(afterLogout, 200, "post-logout session");
+if (afterLogout.body.authenticated) throw new Error("logout did not revoke the session");
