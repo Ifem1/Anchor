@@ -981,12 +981,12 @@ async function route(context: RequestContext): Promise<Response> {
     const walletMatch = url.pathname.match(/^\/v1\/wallet\/([^/]+)$/);
     if (walletMatch && request.method === "GET") {
       if (!await rateLimit(request, env, "wallet", 30, 60_000)) return error("Wallet lookup rate limit reached. Try again shortly.", 429, origin);
-      return handleWallet(context, decodeURIComponent(walletMatch[1]), origin);
+      return await handleWallet(context, decodeURIComponent(walletMatch[1]), origin);
     }
     const transactionMatch = url.pathname.match(/^\/v1\/transactions\/([^/]+)$/);
     if (transactionMatch && request.method === "GET") {
       if (!await rateLimit(request, env, "transaction", 30, 60_000)) return error("Transaction lookup rate limit reached. Try again shortly.", 429, origin);
-      return handleTransaction(context, decodeURIComponent(transactionMatch[1]), origin);
+      return await handleTransaction(context, decodeURIComponent(transactionMatch[1]), origin);
     }
     const marketMatch = url.pathname.match(/^\/v1\/market\/([^/]+)$/);
     if (marketMatch && request.method === "GET") {
@@ -997,35 +997,35 @@ async function route(context: RequestContext): Promise<Response> {
     }
     if (url.pathname === "/v1/auth/challenge" && request.method === "POST") {
       if (!await rateLimit(request, env, "auth-challenge", 10, 5 * 60_000)) return error("Authentication rate limit reached. Try again shortly.", 429, origin);
-      return handleChallenge(context, origin);
+      return await handleChallenge(context, origin);
     }
     if (url.pathname === "/v1/auth/verify" && request.method === "POST") {
       if (!await rateLimit(request, env, "auth-verify", 10, 5 * 60_000)) return error("Authentication rate limit reached. Try again shortly.", 429, origin);
-      return handleVerify(context, origin);
+      return await handleVerify(context, origin);
     }
-    if (url.pathname === "/v1/auth/logout" && request.method === "POST") return handleLogout(context, origin);
-    if (url.pathname === "/v1/auth/session" && request.method === "GET") return handleSession(context, origin);
-    if (url.pathname === "/v1/positions" && (request.method === "GET" || request.method === "POST")) return handlePositions(context, origin);
+    if (url.pathname === "/v1/auth/logout" && request.method === "POST") return await handleLogout(context, origin);
+    if (url.pathname === "/v1/auth/session" && request.method === "GET") return await handleSession(context, origin);
+    if (url.pathname === "/v1/positions" && (request.method === "GET" || request.method === "POST")) return await handlePositions(context, origin);
     const positionExactMatch = url.pathname.match(/^\/v1\/positions\/([^/]+)$/);
-    if (positionExactMatch && request.method === "GET") return handlePositionDetail(context, decodeURIComponent(positionExactMatch[1]), origin);
-    if (positionExactMatch && request.method === "PATCH") return handlePositionPatch(context, decodeURIComponent(positionExactMatch[1]), origin);
-    if (positionExactMatch && request.method === "DELETE") return handlePositionDelete(context, decodeURIComponent(positionExactMatch[1]), origin);
+    if (positionExactMatch && request.method === "GET") return await handlePositionDetail(context, decodeURIComponent(positionExactMatch[1]), origin);
+    if (positionExactMatch && request.method === "PATCH") return await handlePositionPatch(context, decodeURIComponent(positionExactMatch[1]), origin);
+    if (positionExactMatch && request.method === "DELETE") return await handlePositionDelete(context, decodeURIComponent(positionExactMatch[1]), origin);
     const exportMatch = url.pathname.match(/^\/v1\/positions\/([^/]+)\/export$/);
-    if (exportMatch && request.method === "GET") return handlePositionExport(context, decodeURIComponent(exportMatch[1]), origin);
+    if (exportMatch && request.method === "GET") return await handlePositionExport(context, decodeURIComponent(exportMatch[1]), origin);
     const proposeMatch = url.pathname.match(/^\/v1\/positions\/([^/]+)\/rules\/propose$/);
-    if (proposeMatch && request.method === "POST") return handlePropose(context, decodeURIComponent(proposeMatch[1]), origin);
+    if (proposeMatch && request.method === "POST") return await handlePropose(context, decodeURIComponent(proposeMatch[1]), origin);
     const approveMatch = url.pathname.match(/^\/v1\/rules\/([^/]+)\/approve$/);
-    if (approveMatch && request.method === "POST") return handleApprove(context, decodeURIComponent(approveMatch[1]), origin);
+    if (approveMatch && request.method === "POST") return await handleApprove(context, decodeURIComponent(approveMatch[1]), origin);
     const rulePatchMatch = url.pathname.match(/^\/v1\/rules\/([^/]+)$/);
-    if (rulePatchMatch && request.method === "PATCH") return handleRulePatch(context, decodeURIComponent(rulePatchMatch[1]), origin);
+    if (rulePatchMatch && request.method === "PATCH") return await handleRulePatch(context, decodeURIComponent(rulePatchMatch[1]), origin);
     const timelineMatch = url.pathname.match(/^\/v1\/timeline\/([^/]+)$/);
-    if (timelineMatch && request.method === "GET") return handleTimeline(context, decodeURIComponent(timelineMatch[1]), origin);
-    if (url.pathname === "/v1/incidents" && request.method === "GET") return handleIncidents(context, origin);
+    if (timelineMatch && request.method === "GET") return await handleTimeline(context, decodeURIComponent(timelineMatch[1]), origin);
+    if (url.pathname === "/v1/incidents" && request.method === "GET") return await handleIncidents(context, origin);
     const incidentPatchMatch = url.pathname.match(/^\/v1\/incidents\/([^/]+)$/);
-    if (incidentPatchMatch && request.method === "PATCH") return handleIncidentPatch(context, decodeURIComponent(incidentPatchMatch[1]), origin);
+    if (incidentPatchMatch && request.method === "PATCH") return await handleIncidentPatch(context, decodeURIComponent(incidentPatchMatch[1]), origin);
     if (url.pathname === "/v1/quotes/estimate" && request.method === "POST") {
       if (!await rateLimit(request, env, "quote", 30, 60_000)) return error("Quote rate limit reached. Try again shortly.", 429, origin);
-      return handleQuote(context, origin);
+      return await handleQuote(context, origin);
     }
     if (url.pathname === "/internal/monitor" && request.method === "POST") {
       const expected = env.INTERNAL_CRON_SECRET;

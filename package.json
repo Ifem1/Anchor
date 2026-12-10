@@ -13,6 +13,7 @@
     "test:replay": "vitest run tests/replay",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
+    "test:production-auth": "node scripts/production-auth-smoke.mjs",
     "test:d1": "npm run db:migrate:local && node scripts/test-d1.mjs",
     "db:migrate:local": "wrangler d1 migrations apply anchor-db --local --config apps/worker/wrangler.jsonc",
     "db:migrate:remote": "wrangler d1 migrations apply anchor-db --remote --config apps/worker/wrangler.jsonc",
