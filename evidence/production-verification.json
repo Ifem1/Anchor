@@ -1,19 +1,50 @@
 {
-  "verifiedAt": "2026-12-10T10:05:57Z",
+  "verifiedAt": "2026-12-10T11:18:00Z",
+  "commit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
   "web": {
     "url": "https://anchor-solana-agent.vercel.app",
     "status": "READY",
-    "deploymentCommit": "3e4d6f50ff9b53f65b145f5cca1406cabe38c320",
-    "deploymentId": "dpl_GSWeUyXKrypJKRsgyugZdFFgcvD6",
-    "playwright": { "desktop": "passed", "livePublicWallet": "passed", "mobile": "passed", "signedWalletDesktop": "passed", "signedWalletMobile": "passed" }
+    "deploymentCommit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
+    "deploymentId": "dpl_9mrK2967nZ9EzbykLQu1WasApbDY",
+    "playwright": {
+      "chromium": "6 passed",
+      "firefox": "6 passed",
+      "freshBuildReplay": "passed",
+      "signedWalletDesktop": "passed",
+      "signedWalletMobile": "passed"
+    }
   },
-  "githubActions": { "workflow": "Anchor CI", "run": 14, "commit": "3e4d6f50ff9b53f65b145f5cca1406cabe38c320", "conclusion": "success" },
+  "githubActions": {
+    "workflow": "Anchor CI",
+    "run": 18,
+    "commit": "10fd7dc06376ea7e1c433289d32609d0d59fa6fa",
+    "conclusion": "success",
+    "coverage": ["lint", "typecheck", "unit/adversarial", "D1", "scheduler concurrency", "read-only guard", "fresh production build", "Chromium/Firefox Playwright"]
+  },
   "worker": {
     "url": "https://anchor-api.anchor-lifecycle.workers.dev",
-    "deploymentId": "7d34445fada146b9b82ffda7938920a8",
+    "deploymentId": "506621d84e3c4de2b342bb4d4cd986e5",
+    "deploymentAnnotation": "Anchor 10fd7dc final hardening",
     "scheduledHandler": true,
-    "health": { "httpStatus": 200, "providersConfigured": true, "readOnly": true, "quoteOnly": true, "automatedTrading": false },
-    "contractRoutes": { "corsDeletePreflight": "passed", "internalRouteWithoutSecret": 401, "liveMarket": 200, "quoteOnly": 200, "walletSplAndToken2022": 200, "walletScopedTransaction": 200 }
+    "health": {
+      "httpStatus": 200,
+      "providersConfigured": true,
+      "readOnly": true,
+      "quoteOnly": true,
+      "automatedTrading": false,
+      "globalProviderBudgetPerHour": 300,
+      "globalTokenBudgetPerHour": 30000,
+      "globalMonetaryBudgetCentsPerHour": 25,
+      "reducedDataMode": false
+    },
+    "contractRoutes": {
+      "liveProviderContracts": "3 passed",
+      "internalRouteWithoutSecret": "401; temporary verification route removed and returns 404",
+      "liveMarket": 200,
+      "quoteOnly": 200,
+      "walletSplAndToken2022": 200,
+      "walletScopedTransaction": 200
+    }
   },
   "authenticatedJourney": {
     "challengeAndVerify": true,
@@ -24,25 +55,17 @@
     "ruleApprovalPauseResumeDelete": true,
     "positionPauseResumeExportDelete": true,
     "incidentList": true,
-    "logoutRevokedSession": true
+    "logoutRevokedSession": true,
+    "productionSmoke": "passed"
   },
   "cron": {
     "schedule": "*/30 * * * *",
     "evidence": "evidence/scheduler-run.json",
-    "firstUnattendedDueRun": "2026-12-10T08:55:51.354Z",
-    "status": "completed",
-    "selectedCount": 1,
-    "completedCount": 1,
-    "breachedCount": 1,
-    "failures": [],
-    "controlledLiveLifecycle": {
-      "schedulerRunId": "scheduler_873c4d8001124102b3b4956478f7f3c4",
-      "incidentId": "incident_7ab84968a3654dc3bc19170fe1bf255c",
-      "investigationRunId": "run_afdd93350af84820a3971b040c8918c7",
-      "investigationStatus": "completed",
-      "mode": "controlled-live-integration",
-      "evidence": "CoinGecko live observations persisted by the autonomous Worker; deterministic fallback persisted after OpenAI output failed evidence validation."
-    }
+    "unattendedBreachRun": "scheduler_eb79bf176cf94b84b60f845ec5b57c61",
+    "unattendedInvestigation": "run_6b317343fa9a4beda539ff95134e43d6",
+    "unattendedInvestigationOutcome": "deterministic fallback after invalid model percentage was rejected",
+    "strictControlledInvestigation": "run_c923fbb2092843aa96deba338510ce3a",
+    "strictControlledValidation": "validated / openai / anchor.report.v1"
   },
   "privacy": "No secrets, private keys, wallet funding, transaction construction, transaction broadcast or raw provider dumps are included in this evidence."
 }
