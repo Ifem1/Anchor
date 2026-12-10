@@ -80,12 +80,14 @@ export type Report = z.infer<typeof ReportSchema>;
 
 export const QuoteSchema = z.object({
   id: z.string(),
+  walletAddress: z.string().nullable(),
   inputMint: z.string(),
   outputMint: z.string(),
   inputAmountRaw: z.string(),
   outputAmountRaw: z.string().nullable(),
   outputDecimals: z.number().int().nullable(),
   receivedAt: z.string(),
+  expiresAt: z.string(),
   router: z.string().nullable(),
   priceImpactPct: z.string().nullable(),
   routePlan: z.array(z.unknown()).nullable(),

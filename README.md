@@ -46,6 +46,29 @@ Read docs/architecture.md, docs/SECURITY.md and docs/OPERATIONS.md for operation
 
 The deployed evaluation path and captured screenshots/video are in [docs/demo.md](docs/demo.md).
 
+## Product surface
+
+The redesigned console is organized around the Decision Timeline rather than a generic dashboard: verified Solana exposure → human thesis → approved CoinGecko pool rule → persisted MET/BREACHED/UNKNOWN evaluation → bounded investigation → wallet-bound Jupiter exit estimate. Scheduler execution and financial evaluation are displayed as separate records, so a successful Cron cycle cannot be mistaken for a successful market conclusion.
+
+![Anchor decision console](evidence/screenshots/anchor-home-desktop.png)
+
+![Anchor mobile experience](evidence/screenshots/anchor-home-mobile.png)
+
+The public judge path is deliberately zero-budget: explore a real public address without signing in, then open the labeled replay to inspect six comparative cases without waiting for a breach. Replay data is deterministic and is never presented as a mainnet observation.
+
+## Integration boundaries
+
+- **CoinGecko Analyst — defining financial intelligence.** Token context, exact pool identity, liquidity, volume, trades, cross-pool coverage and historical comparisons come from CoinGecko Onchain endpoints. Approved pool IDs are refreshed independently of changing top-pool rankings. Missing coverage remains partial/unavailable, never zero liquidity. Every market surface links to [CoinGecko attribution](https://www.coingecko.com/en/api).
+- **Solana + Helius — exposure and transaction evidence.** Helius JSON-RPC reads SOL, SPL Token and Token-2022 accounts and aggregates balances by mint. Transaction reconciliation is wallet-scoped when an owner is supplied. An address does not prove ownership or cost basis.
+- **Jupiter Swap V2 — supporting exit lens.** A quote is bound to the exact wallet, mint, raw amount and received timestamp, expires after 60 seconds, and is invalidated when stale. Anchor does not construct, sign or broadcast a transaction; a quote is not an execution.
+- **OpenAI — supporting explanation only.** The agent receives a strict `anchor.report.v1` structured-output schema and deterministic facts. Numeric values, percentages, incident identity, rule state and evidence references are recomputed and validated server-side. Unsupported causal, ownership, execution or migration conclusions are rejected or reduced to a labeled fact-only fallback.
+
+![Anchor live exposure](evidence/screenshots/anchor-live-wallet-desktop.png)
+
+![Anchor evidence-bound replay](evidence/screenshots/anchor-replay-desktop.png)
+
+The source of truth for security, quotas, privacy and read-only guarantees is [docs/SECURITY.md](docs/SECURITY.md). The complete three-minute walkthrough, verification boundary and artifacts are in [docs/demo.md](docs/demo.md).
+
 ## Deployment
 
 Deploy the Worker with Wrangler after creating the D1 database and setting Worker secrets. Deploy the web app to Vercel with NEXT_PUBLIC_API_URL pointing at the public Worker URL. The deployment guide intentionally keeps the two boundaries separate: upstream secrets stay in Worker runtime storage.

@@ -317,7 +317,7 @@ function findPoolIds(json: JsonRecord): string[] {
   return entries.map((item) => item && typeof item === "object" && typeof (item as JsonRecord).id === "string" ? (item as JsonRecord).id as string : null).filter((item): item is string => Boolean(item)).slice(0, 3);
 }
 
-async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
+async function marketSummary(env: Env, mint: string, pinnedPoolIds: string[] = []): Promise<JsonRecord> {
   if (env.REDUCED_DATA_MODE === "true") {
     return {
       mint,
@@ -333,9 +333,11 @@ async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
   }
   const token = await coinGecko(env, "/onchain/networks/solana/tokens/" + encodeURIComponent(mint));
   const tokenAttrs = cgAttributes(token);
-  const poolIds = findPoolIds(token);
+  const dynamicPoolIds = findPoolIds(token);
+  const approvedPoolIds = pinnedPoolIds.filter((poolId) => typeof poolId === "string" && poolId.length > 0);
+  const poolIds = (approvedPoolIds.length ? [...new Set([...approvedPoolIds, ...dynamicPoolIds])] : dynamicPoolIds).slice(0, approvedPoolIds.length ? 6 : 3);
   const pools: MarketPool[] = [];
-  for (const poolId of poolIds.slice(0, 3)) {
+  for (const poolId of poolIds) {
     try {
       const endpointPoolId = poolId.replace(/^solana_/, "");
       const pool = await coinGecko(env, "/onchain/networks/solana/pools/" + encodeURIComponent(endpointPoolId));
@@ -375,7 +377,7 @@ async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
       marketCapUsd: numeric(tokenAttrs.market_cap_usd),
     },
     pools,
-    crossPool: { totalLiquidityUsd, knownLiquidityUsd: coveredPools.reduce((sum, pool) => sum + (pool.liquidityUsd || 0), 0) || null, poolCount: pools.length, requestedPoolCount, coveredPoolCount: coveredPools.length, coverageStatus, missingPoolIds, source: "CoinGecko top-pool relationship; complete only for the returned tracked pool set" },
+    crossPool: { totalLiquidityUsd, knownLiquidityUsd: coveredPools.reduce((sum, pool) => sum + (pool.liquidityUsd || 0), 0) || null, poolCount: pools.length, requestedPoolCount, coveredPoolCount: coveredPools.length, coverageStatus, missingPoolIds, source: pinnedPoolIds.length ? "CoinGecko relationship plus independently refreshed approved pool identities; complete only for the returned tracked pool set" : "CoinGecko top-pool relationship; complete only for the returned tracked pool set" },
     coverage: pools.length ? "CoinGecko top pools are tracked as an explicit set; incomplete pool responses are unavailable, not zero liquidity." : "Pool coverage unavailable.",
   };
 }
@@ -551,17 +553,19 @@ async function transactionAudit(env: Env, signature: string, owner?: string): Pr
   };
 }
 
-function quoteFromJson(inputMint: string, amount: string, json: JsonRecord, receivedAt: string): Quote {
+function quoteFromJson(inputMint: string, amount: string, walletAddress: string, json: JsonRecord, receivedAt: string): Quote {
   const out = typeof json.outAmount === "string" ? json.outAmount : null;
   const router = typeof json.router === "string" ? json.router : null;
   return {
     id: id("quote"),
+    walletAddress,
     inputMint,
     outputMint: USDC_MINT,
     inputAmountRaw: amount,
     outputAmountRaw: out,
     outputDecimals: 6,
     receivedAt,
+    expiresAt: new Date(Date.parse(receivedAt) + 60_000).toISOString(),
     router,
     priceImpactPct: typeof json.priceImpactPct === "string" ? json.priceImpactPct : null,
     routePlan: Array.isArray(json.routePlan) ? json.routePlan : null,
@@ -570,9 +574,9 @@ function quoteFromJson(inputMint: string, amount: string, json: JsonRecord, rece
   };
 }
 
-async function jupiterQuote(env: Env, inputMint: string, amount: string): Promise<Quote> {
-  if (env.REDUCED_DATA_MODE === "true") return { id: id("quote"), inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputDecimals: 6, outputAmountRaw: null, receivedAt: nowIso(), router: null, priceImpactPct: null, routePlan: null, status: "unavailable", message: "Reduced-data mode is active; no Jupiter request was made." };
-  return cachedProvider(env, "jupiter", "quote:" + inputMint + ":" + amount, async () => {
+async function jupiterQuote(env: Env, inputMint: string, amount: string, walletAddress: string): Promise<Quote> {
+  if (env.REDUCED_DATA_MODE === "true") { const receivedAt = nowIso(); return { id: id("quote"), walletAddress, inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputDecimals: 6, outputAmountRaw: null, receivedAt, expiresAt: new Date(Date.parse(receivedAt) + 60_000).toISOString(), router: null, priceImpactPct: null, routePlan: null, status: "unavailable", message: "Reduced-data mode is active; no Jupiter request was made." }; }
+  return cachedProvider(env, "jupiter", "quote:" + walletAddress + ":" + inputMint + ":" + amount, async () => {
     const receivedAt = nowIso();
     const base = (env.JUPITER_BASE_URL || "https://api.jup.ag/swap/v2").replace(/\/$/, "");
     const url = base + "/order?inputMint=" + encodeURIComponent(inputMint) + "&outputMint=" + encodeURIComponent(USDC_MINT) + "&amount=" + encodeURIComponent(amount);
@@ -580,9 +584,9 @@ async function jupiterQuote(env: Env, inputMint: string, amount: string): Promis
     if (env.JUPITER_API_KEY) headers["x-api-key"] = env.JUPITER_API_KEY;
     const result = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
     const json = await result.json() as unknown;
-    if (result.status === 404 || result.status === 400) return { id: id("quote"), inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputAmountRaw: null, outputDecimals: 6, receivedAt, router: null, priceImpactPct: null, routePlan: null, status: "no-route", message: "No supported route was returned; exit value is unknown." };
+    if (result.status === 404 || result.status === 400) return { id: id("quote"), walletAddress, inputMint, outputMint: USDC_MINT, inputAmountRaw: amount, outputAmountRaw: null, outputDecimals: 6, receivedAt, expiresAt: new Date(Date.parse(receivedAt) + 60_000).toISOString(), router: null, priceImpactPct: null, routePlan: null, status: "no-route", message: "No supported route was returned; exit value is unknown." };
     if (!result.ok || !json || typeof json !== "object") throw new Error("Jupiter " + result.status);
-    return quoteFromJson(inputMint, amount, json as JsonRecord, receivedAt);
+    return quoteFromJson(inputMint, amount, walletAddress, json as JsonRecord, receivedAt);
   }, 10);
 }
 
@@ -678,7 +682,7 @@ async function runAgentTools(env: Env, position: JsonRecord, rule: Rule, observa
       const walletResult = results.get_position as JsonRecord | undefined;
       const wallet = walletResult?.wallet as JsonRecord | undefined;
       const token = wallet?.token as NormalizedWalletToken | null | undefined;
-      results.get_size_quote = await execute(item.name, { mint: rule.mint, amountRaw: token?.rawAmount || null }, async () => token ? jupiterQuote(env, rule.mint, token.rawAmount) : { status: "unavailable", message: "The current wallet snapshot did not contain the monitored mint; exit value remains unknown." });
+      results.get_size_quote = await execute(item.name, { mint: rule.mint, walletAddress: String(position.wallet_address), amountRaw: token?.rawAmount || null }, async () => token ? jupiterQuote(env, rule.mint, token.rawAmount, String(position.wallet_address)) : { status: "unavailable", message: "The current wallet snapshot did not contain the monitored mint; exit value remains unknown." });
     }
     if (item.name === "get_transaction") results.get_transaction = await execute(item.name, { signature: String(position.signature), owner: String(position.wallet_address) }, async () => transactionAudit(env, String(position.signature), String(position.wallet_address)));
   }
@@ -820,10 +824,16 @@ async function handleQuote({ request, env }: RequestContext, origin?: string): P
   const body = await bodyJson(request);
   const mint = body.mint;
   const amountRaw = body.amountRaw;
-  if (!validMint(mint) || typeof amountRaw !== "string" || !/^[0-9]{1,30}$/.test(amountRaw) || BigInt(amountRaw) <= 0n) return error("A verified mint and positive raw base-unit amount are required.", 422, origin);
+  const walletAddress = body.walletAddress;
+  if (!validMint(mint) || !validAddress(walletAddress) || typeof amountRaw !== "string" || !/^[0-9]{1,30}$/.test(amountRaw) || BigInt(amountRaw) <= 0n) return error("A verified wallet, mint and positive raw base-unit amount are required.", 422, origin);
   try {
-    const quote = await jupiterQuote(env, mint, amountRaw);
-    return response({ quote, disclosure: "Jupiter quote-only estimate. No transaction was built, signed or submitted.", reference: "CoinGecko remains the market-intelligence source." }, 200, origin);
+    const wallet = await walletSnapshot(env, walletAddress);
+    const token = (wallet.tokens as NormalizedWalletToken[]).find((item) => item.mint === mint);
+    if (!token || BigInt(token.rawAmount) < BigInt(amountRaw)) return error("The requested amount is not covered by the latest verified wallet snapshot.", 422, origin);
+    const quote = await jupiterQuote(env, mint, amountRaw, walletAddress);
+    await env.DB.prepare("INSERT INTO quote_snapshots (id, input_mint, output_mint, input_amount_raw, output_amount_raw, output_decimals, received_at, router, price_impact_pct, route_json, status, message, wallet_address, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)")
+      .bind(quote.id, quote.inputMint, quote.outputMint, quote.inputAmountRaw, quote.outputAmountRaw, quote.outputDecimals, quote.receivedAt, quote.router, quote.priceImpactPct, quote.routePlan ? JSON.stringify(quote.routePlan) : null, quote.status, quote.message, walletAddress, quote.expiresAt).run();
+    return response({ quote, disclosure: "Jupiter quote-only estimate bound to this wallet, mint, raw amount and timestamp. It expires after 60 seconds; no transaction was built, signed or submitted.", reference: "CoinGecko remains the market-intelligence source." }, 200, origin);
   } catch (cause) {
     return error(cause instanceof Error ? cause.message : "Quote unavailable.", 502, origin);
   }
@@ -895,8 +905,11 @@ async function handleRulePatch({ request, env }: RequestContext, ruleId: string,
   const action = body.action;
   const status = action === "pause" ? "paused" : action === "resume" ? "approved" : null;
   if (!status) return error("Action must be pause or resume.", 422, origin);
-  const row = await env.DB.prepare("SELECT r.id, r.position_id FROM rule_versions r JOIN watched_positions p ON p.id = r.position_id WHERE r.id = ?1 AND p.user_id = ?2").bind(ruleId, session.userId).first<{ id: string; position_id: string }>();
+  const row = await env.DB.prepare("SELECT r.id, r.position_id, r.status, p.status as position_status FROM rule_versions r JOIN watched_positions p ON p.id = r.position_id WHERE r.id = ?1 AND p.user_id = ?2").bind(ruleId, session.userId).first<{ id: string; position_id: string; status: string; position_status: string }>();
   if (!row) return error("Rule not found.", 404, origin);
+  if (action === "pause" && row.status !== "approved") return error("Only an approved rule can be paused.", 409, origin);
+  if (action === "resume" && row.status !== "paused") return error("Only a paused rule can be resumed.", 409, origin);
+  if (action === "resume" && row.position_status !== "active") return error("Resume the position before resuming its rule.", 409, origin);
   const now = nowIso();
   await env.DB.batch([
     env.DB.prepare("UPDATE rule_versions SET status = ?1, next_check_at = CASE WHEN ?1 = 'approved' THEN ?2 ELSE NULL END, lease_holder = NULL, lease_expires_at = NULL WHERE id = ?3").bind(status, nowIso(), ruleId),
@@ -932,8 +945,20 @@ async function handleTimeline({ request, env }: RequestContext, positionId: stri
 async function handleIncidents({ request, env }: RequestContext, origin?: string): Promise<Response> {
   const session = await sessionUser(request, env);
   if (!session) return error("A verified wallet session is required.", 401, origin);
-  const rows = await env.DB.prepare("SELECT i.id, i.position_id, i.rule_version_id, i.state, i.first_triggered_at, i.last_updated_at, i.acknowledged_at, p.mint, p.wallet_address, r.report_json, r.validation_json, r.status as investigation_status FROM incidents i JOIN watched_positions p ON p.id = i.position_id LEFT JOIN investigation_runs r ON r.id = (SELECT id FROM investigation_runs WHERE incident_id = i.id ORDER BY started_at DESC LIMIT 1) WHERE p.user_id = ?1 ORDER BY i.last_updated_at DESC LIMIT 50").bind(session.userId).all();
-  return response({ incidents: rows.results || [] }, 200, origin);
+  const rows = await env.DB.prepare("SELECT i.id, i.position_id, i.rule_version_id, i.state, i.first_triggered_at, i.last_updated_at, i.acknowledged_at, i.investigation_state, i.investigation_run_id, i.last_evaluation_json, p.mint, p.wallet_address, r.trigger as investigation_trigger, r.report_json, r.validation_json, r.tool_trace_json, r.started_at as investigation_started_at, r.completed_at as investigation_completed_at, r.status as investigation_status FROM incidents i JOIN watched_positions p ON p.id = i.position_id LEFT JOIN investigation_runs r ON r.id = (SELECT id FROM investigation_runs WHERE incident_id = i.id ORDER BY started_at DESC LIMIT 1) WHERE p.user_id = ?1 ORDER BY i.last_updated_at DESC LIMIT 50").bind(session.userId).all();
+  const notifications = await env.DB.prepare("SELECT n.id, n.incident_id, n.kind, n.created_at, n.read_at, i.state, i.mint FROM notifications n LEFT JOIN incidents i ON i.id = n.incident_id WHERE n.user_id = ?1 ORDER BY n.created_at DESC LIMIT 30").bind(session.userId).all();
+  const unread = await env.DB.prepare("SELECT COUNT(*) as count FROM notifications WHERE user_id = ?1 AND read_at IS NULL").bind(session.userId).first<{ count: number }>();
+  return response({ incidents: rows.results || [], notifications: notifications.results || [], unreadCount: Number(unread?.count || 0) }, 200, origin);
+}
+
+async function handleNotificationPatch({ request, env }: RequestContext, notificationId: string, origin?: string): Promise<Response> {
+  const session = await sessionUser(request, env);
+  if (!session) return error("A verified wallet session is required.", 401, origin);
+  const body = await bodyJson(request);
+  if (body.action !== "read") return error("Action must be read.", 422, origin);
+  const changed = await env.DB.prepare("UPDATE notifications SET read_at = COALESCE(read_at, ?1) WHERE id = ?2 AND user_id = ?3").bind(nowIso(), notificationId, session.userId).run();
+  if (!changed.meta.changes) return error("Notification not found.", 404, origin);
+  return response({ notificationId, read: true }, 200, origin);
 }
 
 async function ownedPosition(env: Env, positionId: string, userId: string): Promise<JsonRecord | null> {
@@ -946,15 +971,20 @@ async function handlePositionDetail({ request, env }: RequestContext, positionId
   if (!session) return error("A verified wallet session is required.", 401, origin);
   const position = await ownedPosition(env, positionId, session.userId);
   if (!position) return error("Position not found.", 404, origin);
-  const [notes, rules, timeline] = await Promise.all([
+  const [notes, rules, evaluations, timeline, scheduler] = await Promise.all([
     env.DB.prepare("SELECT id, text, created_at FROM thesis_notes WHERE position_id = ?1 ORDER BY created_at DESC").bind(positionId).all(),
-    env.DB.prepare("SELECT id, version, definition_json, source_text, status, approved_at, created_at FROM rule_versions WHERE position_id = ?1 ORDER BY version DESC").bind(positionId).all(),
+    env.DB.prepare("SELECT id, version, definition_json, source_text, status, approved_at, created_at, next_check_at, last_attempted_at, last_success_at, failure_count, recovery_state FROM rule_versions WHERE position_id = ?1 ORDER BY version DESC").bind(positionId).all(),
+    env.DB.prepare("SELECT id, rule_version_id, scheduler_run_id, state, reason, change_pct, baseline_observation_id, current_observation_id, baseline_value, current_value, baseline_observed_at, current_observed_at, coverage_status, pool_set_id, created_at FROM rule_evaluations WHERE position_id = ?1 ORDER BY created_at DESC LIMIT 100").bind(positionId).all(),
     env.DB.prepare("SELECT id, event_type, occurred_at, summary, evidence_ids_json, payload_json FROM timeline_events WHERE position_id = ?1 ORDER BY occurred_at DESC LIMIT 100").bind(positionId).all(),
+    env.DB.prepare("SELECT id, trigger, status, started_at, heartbeat_at, completed_at, selected_count, completed_count, breached_count, failures_json, duration_ms, resource_json FROM scheduler_runs ORDER BY started_at DESC LIMIT 1").first<JsonRecord>(),
   ]);
+  const cadenceMinutes = Math.max(1, Number(env.DEFAULT_MONITOR_INTERVAL_MINUTES || "30"));
   return response({
     position,
     thesis: notes.results || [],
     rules: (rules.results || []).map((row) => ({ ...row, definition: JSON.parse(String(row.definition_json)) })),
+    evaluations: evaluations.results || [],
+    monitoring: { cadenceMinutes, cadence: `Every ${cadenceMinutes} minutes when Cloudflare Cron is available`, baselinePolicy: "The selected historical window is matched to the approved metric and exact pool identity. If no fresh comparable observation exists, the result is UNKNOWN.", scheduler: scheduler || null },
     timeline: (timeline.results || []).map((row) => ({ ...row, evidenceIds: JSON.parse(String(row.evidence_ids_json)), payload: JSON.parse(String(row.payload_json)) })),
   }, 200, origin);
 }
@@ -967,6 +997,9 @@ async function handlePositionPatch({ request, env }: RequestContext, positionId:
   const body = await bodyJson(request);
   const action = body.action;
   if (action !== "pause" && action !== "resume") return error("Action must be pause or resume.", 422, origin);
+  const currentStatus = String(position.status);
+  if (action === "pause" && currentStatus !== "active") return error("Only an active position can be paused.", 409, origin);
+  if (action === "resume" && currentStatus !== "paused") return error("Only a paused position can be resumed.", 409, origin);
   const status = action === "pause" ? "paused" : "active";
   const now = nowIso();
   await env.DB.batch([
@@ -995,14 +1028,15 @@ async function handlePositionExport({ request, env }: RequestContext, positionId
   if (!session) return error("A verified wallet session is required.", 401, origin);
   const position = await ownedPosition(env, positionId, session.userId);
   if (!position) return error("Position not found.", 404, origin);
-  const [thesis, rules, observations, incidents, timelines] = await Promise.all([
+  const [thesis, rules, evaluations, observations, incidents, timelines] = await Promise.all([
     env.DB.prepare("SELECT id, text, created_at FROM thesis_notes WHERE position_id = ?1").bind(positionId).all(),
     env.DB.prepare("SELECT id, version, definition_json, source_text, status, approved_at, created_at FROM rule_versions WHERE position_id = ?1").bind(positionId).all(),
+    env.DB.prepare("SELECT * FROM rule_evaluations WHERE position_id = ?1 ORDER BY created_at ASC").bind(positionId).all(),
     env.DB.prepare("SELECT id, source, metric, mint, pool_id, value, unit, observed_at, received_at, provenance, status, raw_json FROM observations WHERE position_id = ?1 ORDER BY received_at ASC").bind(positionId).all(),
     env.DB.prepare("SELECT * FROM incidents WHERE position_id = ?1 ORDER BY last_updated_at ASC").bind(positionId).all(),
     env.DB.prepare("SELECT * FROM timeline_events WHERE position_id = ?1 ORDER BY occurred_at ASC").bind(positionId).all(),
   ]);
-  return response({ exportedAt: nowIso(), disclosure: "Private Anchor records only; public blockchain data remains external and cannot be deleted by Anchor.", position, thesis: thesis.results || [], rules: rules.results || [], observations: observations.results || [], incidents: incidents.results || [], timeline: timelines.results || [] }, 200, origin, { "content-disposition": "attachment; filename=anchor-position-export.json" });
+  return response({ exportedAt: nowIso(), disclosure: "Private Anchor records only; public blockchain data remains external and cannot be deleted by Anchor.", position, thesis: thesis.results || [], rules: rules.results || [], evaluations: evaluations.results || [], observations: observations.results || [], incidents: incidents.results || [], timeline: timelines.results || [] }, 200, origin, { "content-disposition": "attachment; filename=anchor-position-export.json" });
 }
 
 async function handleIncidentPatch({ request, env }: RequestContext, incidentId: string, origin?: string): Promise<Response> {
@@ -1035,6 +1069,11 @@ async function handlePositions({ request, env }: RequestContext, origin?: string
 async function storeObservation(env: Env, positionId: string, observation: Observation): Promise<void> {
   await env.DB.prepare("INSERT OR REPLACE INTO observations (id, position_id, source, metric, mint, pool_id, value, unit, observed_at, received_at, provenance, status, raw_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)")
     .bind(observation.id, positionId, observation.source, observation.metric, observation.mint, observation.poolId, observation.value, observation.unit, observation.observedAt, observation.receivedAt, observation.provenance, observation.status, JSON.stringify(observation)).run();
+}
+
+async function storeRuleEvaluation(env: Env, positionId: string, ruleVersionId: string, schedulerRunId: string, evaluation: { state: "MET" | "BREACHED" | "UNKNOWN"; changePct: number | null; reason: string }, baseline: Observation | null, current: Observation): Promise<void> {
+  await env.DB.prepare("INSERT INTO rule_evaluations (id, position_id, rule_version_id, scheduler_run_id, state, reason, change_pct, baseline_observation_id, current_observation_id, baseline_value, current_value, baseline_observed_at, current_observed_at, coverage_status, pool_set_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)")
+    .bind(id("evaluation"), positionId, ruleVersionId, schedulerRunId, evaluation.state, evaluation.reason, evaluation.changePct, baseline?.id || null, current.id, baseline?.value ?? null, current.value, baseline?.observedAt || null, current.observedAt, current.context?.coverageStatus || baseline?.context?.coverageStatus || "unavailable", current.context?.poolSetId || baseline?.context?.poolSetId || null, current.receivedAt).run();
 }
 
 async function investigate(env: Env, incidentId: string, position: JsonRecord, rule: Rule, observations: Observation[], trigger: string, expectedState: "MET" | "BREACHED" | "UNKNOWN" = "BREACHED", leaseGuard?: LeaseGuard): Promise<{ report: Report; runId: string; model: string; validated: boolean; toolCalls: AgentToolCall[] }> {
@@ -1127,7 +1166,7 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
       try {
         const renewRule = () => renew(ruleId);
         await renewRule();
-        const market = await marketSummary(env, rule.mint);
+        const market = await marketSummary(env, rule.mint, rule.poolIds);
         estimatedProviderRequests += 1 + (Array.isArray(market.pools) ? market.pools.length : 0);
         const pool = poolForRule(market, rule.poolIds[0]);
         const value = marketMetricValue(rule, market, pool);
@@ -1149,6 +1188,7 @@ async function monitor(env: Env, trigger: string): Promise<JsonRecord> {
         const candidates = (previousRows.results || []).flatMap((item) => { try { return [JSON.parse(String(item.raw_json)) as Observation]; } catch { return []; } });
         const previous = selectBaseline(rule, current, candidates, Date.parse(attempt));
         const evaluation = evaluateRule(rule, current, previous, Date.parse(attempt));
+        await storeRuleEvaluation(env, positionId, ruleId, runId, evaluation, previous, current);
         const windowStart = new Date(Math.floor(Date.parse(current.observedAt) / (rule.lookbackHours * 3_600_000)) * rule.lookbackHours * 3_600_000).toISOString();
         const dedupeKey = positionId + ":" + String(row.rule_id) + ":" + windowStart;
         if (evaluation.state === "BREACHED") {
@@ -1287,6 +1327,8 @@ async function route(context: RequestContext): Promise<Response> {
     const timelineMatch = url.pathname.match(/^\/v1\/timeline\/([^/]+)$/);
     if (timelineMatch && request.method === "GET") return await handleTimeline(context, decodeURIComponent(timelineMatch[1]), origin);
     if (url.pathname === "/v1/incidents" && request.method === "GET") return await handleIncidents(context, origin);
+    const notificationMatch = url.pathname.match(/^\/v1\/notifications\/([^/]+)$/);
+    if (notificationMatch && request.method === "PATCH") return await handleNotificationPatch(context, decodeURIComponent(notificationMatch[1]), origin);
     const incidentPatchMatch = url.pathname.match(/^\/v1\/incidents\/([^/]+)$/);
     if (incidentPatchMatch && request.method === "PATCH") return await handleIncidentPatch(context, decodeURIComponent(incidentPatchMatch[1]), origin);
     if (url.pathname === "/v1/quotes/estimate" && request.method === "POST") {
