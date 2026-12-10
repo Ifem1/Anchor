@@ -20,8 +20,12 @@ No key values are stored in this repository. Response bodies were not copied int
 - CoinGecko is the market-intelligence source for token context, top-pool relationships, liquidity/volume/trade mappings, cross-pool liquidity and pool-share migration context. Jupiter remains a size-aware quote-only support layer.
 - Helius/Solana reads both SPL Token and the canonical Token-2022 program, aggregates balances by mint and scopes transaction token deltas to the requested owner when supplied.
 - Agent investigations execute an allowlisted, bounded tool set, persist start/end/status/output traces, cite stored observations and reject unsupported numeric conclusions. OpenAI is the only model provider; deterministic fallback is labeled and conservative.
+- Numerical report facts are now recomputed from cited observation values; percentages, incident IDs, rule states and cross-pool coverage are rejected when inconsistent. A missing pool is represented as partial/unavailable evidence and cannot be summed into artificial deterioration.
+- Historical baseline queries are bounded by the full requested lookback/tolerance window and indexed by observed time; rule schedules have independent leases, heartbeat renewal, transactional incident/timeline creation and persisted recovery state.
+- Tool plans adapt to the evidence (pool-event analysis only when cross-pool context is relevant; Jupiter only when a verified wallet amount exists). Provider calls use D1 budgets, short-lived caching and in-flight coalescing; zero-budget mode fails closed.
 - Sessions are origin-bound, single-use and atomically claimed; production cookies are httpOnly/Secure/SameSite=None for the cross-site Vercel-to-Worker session, with exact-origin CORS protection. Public routes use D1-backed rate limits, private routes enforce ownership, and internal monitoring requires a secret. Scheduler leases and idempotent incident keys protect concurrent runs.
 - Contract tests now cover live providers and deployed read-only routes; unit/adversarial tests cover lookback, stale/future observations, identity mismatches and evidence rejection; D1 schema checks and desktop/mobile Playwright tests are wired into GitHub Actions.
+- CI now runs the lease-concurrency contract, 168-hour baseline test, adversarial numerical/cross-pool cases and cryptographic signed-wallet authentication on desktop and mobile viewports. A protected optional production lifecycle smoke can be enabled with the repository variable `ANCHOR_ENABLE_LIVE_PRODUCTION_TESTS=true` without placing provider credentials in the repository.
 
 The corrected production journey and the Cron evidence are recorded in `evidence/production-verification.json` and `evidence/scheduler-run.json`. Manual monitor calls are never represented as unattended Cron evidence.
 
@@ -35,6 +39,7 @@ The corrected production journey and the Cron evidence are recorded in `evidence
 - OpenAI model-specific JSON output was verified with `gpt-4o-mini`; the call was bounded and returned a schema-shaped response.
 - The unauthenticated internal monitor route returned HTTP 401 after `INTERNAL_CRON_SECRET` was installed. Manual monitor runs are not counted as Cron proof.
 - Cron is configured as `*/30 * * * *`. A controlled temporary minutely probe produced a persisted `cloudflare-cron` D1 run selecting and completing one due watch with zero failures; the production cadence was restored and the proof is recorded in `evidence/scheduler-run.json`.
+- The new scheduler code has been deployed and the remote D1 additive migration is applied. A controlled-live breach fixture is being verified against the normal production cadence; it will be recorded only if the scheduled Worker persists a breach and investigation from real CoinGecko observations.
 
 ## Remaining verification limits
 

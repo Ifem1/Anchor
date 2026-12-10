@@ -109,7 +109,9 @@ async function cachedProvider<T>(env: Env, provider: string, cacheKey: string, l
   if (existing) return await existing as T;
   const promise = (async () => {
     const secondRead = await env.DB.prepare("SELECT response_json, expires_at FROM provider_cache WHERE cache_key = ?1").bind(hashed).first<{ response_json: string; expires_at: number }>();
-    if (secondRead && Number(secondRead.expires_at) > Date.now()) return JSON.parse(secondRead.response_json) as T;
+    if (secondRead && Number(secondRead.expires_at) > Date.now()) {
+      try { return JSON.parse(secondRead.response_json) as T; } catch { /* refresh corrupt cache below */ }
+    }
     await reserveProviderBudget(env, provider);
     const value = await loader();
     const json = JSON.stringify(value);
@@ -952,8 +954,10 @@ async function handleIncidentPatch({ request, env }: RequestContext, incidentId:
   const incident = await env.DB.prepare("SELECT i.id, i.position_id FROM incidents i JOIN watched_positions p ON p.id = i.position_id WHERE i.id = ?1 AND p.user_id = ?2").bind(incidentId, session.userId).first<{ id: string; position_id: string }>();
   if (!incident) return error("Incident not found.", 404, origin);
   const now = nowIso();
-  await env.DB.prepare("UPDATE incidents SET state = ?1, acknowledged_at = CASE WHEN ?1 = 'acknowledged' THEN ?2 ELSE acknowledged_at END, last_updated_at = ?2 WHERE id = ?3").bind(state, now, incidentId).run();
-  await addTimeline(env, incident.position_id, "incident_" + action, "Incident " + action + " by the wallet owner.", [], { incidentId, state });
+  await env.DB.batch([
+    env.DB.prepare("UPDATE incidents SET state = ?1, acknowledged_at = CASE WHEN ?1 = 'acknowledged' THEN ?2 ELSE acknowledged_at END, resolved_at = CASE WHEN ?1 = 'resolved' THEN ?2 ELSE resolved_at END, last_updated_at = ?2 WHERE id = ?3").bind(state, now, incidentId),
+    env.DB.prepare("INSERT INTO timeline_events (id, position_id, event_type, occurred_at, summary, evidence_ids_json, payload_json) VALUES (?1, ?2, ?3, ?4, ?5, '[]', ?6)").bind(id("event"), incident.position_id, "incident_" + action, now, "Incident " + action + " by the wallet owner.", JSON.stringify({ incidentId, state })),
+  ]);
   return response({ incidentId, state }, 200, origin);
 }
 

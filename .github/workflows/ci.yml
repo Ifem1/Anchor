@@ -27,3 +27,6 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Run protected production lifecycle smoke
+        if: ${{ github.ref == 'refs/heads/main' && vars.ANCHOR_ENABLE_LIVE_PRODUCTION_TESTS == 'true' }}
+        run: npm run test:production-auth

@@ -24,4 +24,8 @@
 - [Production verification](../evidence/production-verification.json)
 - [Unattended Cron/D1 evidence](../evidence/scheduler-run.json)
 
+The repository also contains an authenticated browser fixture that injects a cryptographic Ed25519 Wallet Standard-compatible provider in Chromium. It signs the real challenge message in both desktop and mobile viewports; it is a browser-level authentication test, not a claim that an extension or user-owned wallet was funded.
+
+For judging, compare the labeled replay with a plain alert: an alert exposes only a threshold crossing, while Anchor preserves the approved rule, time-bounded baseline, exact CoinGecko pool identity, deterministic numeric facts, Solana exposure, uncertainty and a Jupiter quote-only review step. Controlled-live and replay evidence are labeled separately in the evidence JSON files.
+
 The captured live wallet view uses a public mainnet fixture address. It is not presented as a user-owned wallet or as an investment recommendation.
