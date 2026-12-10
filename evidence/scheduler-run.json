@@ -1,5 +1,15 @@
 {
-  "status": "pending-deployment",
+  "status": "configured-but-unverified",
+  "schedule": "*/30 * * * *",
+  "worker": "anchor-api",
+  "d1": "anchor-db",
   "requiredProof": "actual unattended Cloudflare Cron invocation with D1 observation, incident and investigation records",
+  "controlledProbe": {
+    "temporarySchedule": "* * * * *",
+    "positionMarkedDueAt": "2026-12-10T00:30:35Z",
+    "probeRestoredAt": "2026-12-10T00:31:40Z",
+    "observedD1Change": false,
+    "interpretation": "No unattended tick was observed in the controlled verification window. The configured trigger and deployed scheduled handler remain in place, but this artifact deliberately does not claim a successful Cron run."
+  },
   "manualRunsAreNotCron": true
 }
