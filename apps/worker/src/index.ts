@@ -7,7 +7,7 @@ const APP_VERSION = "0.1.0";
 const NETWORK = "mainnet-beta";
 const JSON_LIMIT = 64_000;
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnH9sQ6K9h";
+const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const MAX_WALLET_TOKENS = 250;
 
 type JsonRecord = Record<string, unknown>;
