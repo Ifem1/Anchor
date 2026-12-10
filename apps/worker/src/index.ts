@@ -165,7 +165,8 @@ async function marketSummary(env: Env, mint: string): Promise<JsonRecord> {
   const pools: JsonRecord[] = [];
   for (const poolId of poolIds.slice(0, 3)) {
     try {
-      const pool = await coinGecko(env, "/onchain/networks/solana/pools/" + encodeURIComponent(poolId));
+      const endpointPoolId = poolId.replace(/^solana_/, "");
+      const pool = await coinGecko(env, "/onchain/networks/solana/pools/" + encodeURIComponent(endpointPoolId));
       const attrs = cgAttributes(pool);
       pools.push({
         id: poolId,
