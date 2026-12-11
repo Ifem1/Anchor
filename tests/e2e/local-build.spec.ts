@@ -42,12 +42,16 @@ test.describe("approved appearance and working controls", () => {
     await expect(page.getByRole("button", { name: "Play sample investigation" })).toBeFocused();
     await page.getByRole("button", { name: "Play sample investigation" }).click();
     await dialog.getByRole("button", { name: "Review the evidence model" }).click();
-    await expect(page.getByRole("heading", { name: "Investigations", exact: true })).toBeInViewport();
+    await expect(page).toHaveURL(/\/investigations$/);
+    await expect(page.getByRole("heading", { name: "Investigations", exact: true, level: 1 })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "Still a reason to hold?" })).toHaveCount(0);
 
     const nav = page.getByRole("navigation", { name: "Primary navigation" });
     for (const label of ["Positions", "Timeline", "Settings"]) {
-      await nav.getByRole("button", { name: label }).click();
-      await expect(page.getByRole("heading", { name: label, exact: true })).toBeInViewport();
+      await nav.getByRole("link", { name: label }).click();
+      await expect(page).toHaveURL(new RegExp("/" + label.toLowerCase() + "$"));
+      await expect(page.getByRole("heading", { name: label, exact: true, level: 1 })).toBeInViewport();
+      await expect(nav.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
     }
     const appearance = page.getByRole("group", { name: "Appearance options" });
     await appearance.getByRole("button", { name: "Dark" }).click();
@@ -56,6 +60,8 @@ test.describe("approved appearance and working controls", () => {
     await appearance.getByRole("button", { name: "System" }).click();
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     expect(await bg()).toBe(light);
+    await nav.getByRole("link", { name: "Today" }).click();
+    await expect(page.getByRole("heading", { name: "Still a reason to hold?" })).toBeVisible();
     await expect(page.locator(".preview-device")).toHaveCSS("animation-name", "none");
     expect(errors).toEqual([]);
   });
@@ -87,22 +93,78 @@ test.describe("approved appearance and working controls", () => {
     await page.goto("/");
     const quick = page.getByRole("group", { name: "Quick appearance" });
     const mobile = page.getByRole("navigation", { name: "Mobile navigation" });
-    await expect(mobile.getByRole("button", { name: "Settings" })).toBeVisible();
+    await expect(mobile.getByRole("link", { name: "Settings" })).toBeVisible();
     await quick.getByRole("button", { name: "Dark" }).click();
     await page.getByLabel("Solana public address").fill(address);
     await page.getByRole("button", { name: "Explore address" }).click();
+    await expect(page).toHaveURL(/\/positions$/);
     await expect(page.getByRole("heading", { name: "Exposure in focus" })).toBeVisible();
     await page.getByRole("button", { name: "Open market evidence" }).click();
     await expect(page.getByRole("heading", { name: /Fixture token/ })).toBeVisible();
     await page.getByRole("button", { name: /check quote/i }).first().click();
     await expect.poll(() => calls.includes("/v1/quotes/estimate")).toBe(true);
     await quick.getByRole("button", { name: "Light" }).click();
-    await mobile.getByRole("button", { name: "Timeline" }).click();
+    await mobile.getByRole("link", { name: "Timeline" }).click();
     await page.getByRole("link", { name: "Audit a signature" }).click();
     await page.getByLabel("Solana transaction signature").fill("fixture-signature");
     await page.getByRole("button", { name: "Audit signature" }).click();
     await expect(page.getByText("Fixture audit", { exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/timeline$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/positions$/);
+    await expect(page.getByRole("heading", { name: "Exposure in focus" })).toBeVisible();
+    await expect(page.getByLabel("Solana public address")).toHaveValue(address);
+    expect(calls.filter((path) => path.includes("/v1/wallet/"))).toHaveLength(1);
     expect(calls).toEqual(expect.arrayContaining(["/v1/wallet/" + address, "/v1/market/" + mint, "/v1/transactions/fixture-signature"]));
     expect(await page.locator("html").evaluate((doc) => doc.scrollWidth)).toBeLessThanOrEqual(390);
   });
+});
+
+test("direct page links work and a private position stays selected across pages", async ({ page, baseURL }) => {
+  test.skip(!process.env.ANCHOR_E2E_BASE_URL, "Verifies the locally built routes, not the default live URL.");
+  const address = "11111111111111111111111111111111";
+  const id = "test-position";
+  const position = { id, wallet_address: address, mint: "So11111111111111111111111111111111111111112",
+    label: "Fixture watch", status: "active" };
+  const requests: string[] = [];
+  await page.route("**/v1/**", async (route) => {
+    const headers = { "access-control-allow-origin": new URL(baseURL!).origin, "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,OPTIONS" };
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const path = new URL(req.url()).pathname;
+    requests.push(path);
+    const json = path.endsWith("/auth/session") ? { authenticated: true, address }
+      : path.endsWith("/positions") ? { positions: [position] }
+      : path.endsWith("/positions/" + id) ? { position, thesis: [], rules: [], evaluations: [],
+        timeline: [{ id: "event-1", event_type: "position_saved", occurred_at: "2026-12-11T08:00:00Z",
+          summary: "Fixture position was saved", evidenceIds: [], payload: {} }] }
+      : path.endsWith("/incidents") ? { incidents: [], notifications: [], unreadCount: 0 } : { readOnly: true };
+    return route.fulfill({ headers, json });
+  });
+
+  const start = await page.goto("/positions");
+  expect(start?.status()).toBe(200);
+  await expect(page).toHaveTitle("Positions | Anchor");
+  await page.getByRole("button", { name: /Fixture watch/ }).click();
+  await expect(page.getByRole("heading", { name: "Fixture watch" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await nav.getByRole("link", { name: "Timeline" }).click();
+  await expect(page.getByText("Fixture position was saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: /disconnect/i })).toBeVisible();
+  await nav.getByRole("link", { name: "Investigations" }).click();
+  await expect(page.getByText("No incidents yet.", { exact: false })).toBeVisible();
+  await nav.getByRole("link", { name: "Positions" }).click();
+  await expect(page.getByRole("heading", { name: "Fixture watch" })).toBeVisible();
+  expect(requests.filter((path) => path.endsWith("/auth/session"))).toHaveLength(1);
+  expect(requests.filter((path) => path.endsWith("/positions/" + id))).toHaveLength(1);
+
+  const direct = await page.goto("/settings");
+  expect(direct?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Positions", level: 1 })).toHaveCount(0);
+  await page.goto("/#transaction-audit");
+  await expect(page).toHaveURL(new RegExp("/timeline#transaction-audit$"));
+  await expect(page.getByRole("heading", { name: "Audit a swap signature." })).toBeVisible();
 });
