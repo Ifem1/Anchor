@@ -44,6 +44,14 @@ Recorded from the deployed application at 1920×1080, 30 fps, without narration,
 - [09 — Decision timeline](../evidence/demo/raw-production-20261211T115605Z/09-decision-timeline.mp4)
 - [10 — Mobile experience](../evidence/demo/raw-production-20261211T115605Z/10-mobile-experience.mp4)
 
+### Edited showcase cut
+
+The raw capture is accompanied by a shorter, silent visual showcase inspired by the supplied reference style: bold narrative cards, faster proof-driven pacing and deliberate transitions between exposure, market intelligence, rule approval, investigation, quote-only exit review and the Decision Timeline. It uses only frames from the verified production capture; replay scenes remain explicitly labeled.
+
+- [Polished Anchor showcase cut (77.9 seconds)](../evidence/demo/anchor-showcase-20261211/anchor-showcase-cut.mp4)
+- [Showcase scene manifest](../evidence/demo/anchor-showcase-20261211/showcase-manifest.json)
+- [Showcase build script](../scripts/build-showcase-demo.mjs)
+
 The repository also contains an authenticated browser fixture that injects a cryptographic Ed25519 Wallet Standard-compatible provider in Chromium. It signs the real challenge message in both desktop and mobile viewports; it is a browser-level authentication test, not a claim that an extension or user-owned wallet was funded.
 
 For judging, compare the labeled replay with a plain alert: an alert exposes only a threshold crossing, while Anchor preserves the approved rule, time-bounded baseline, exact CoinGecko pool identity, deterministic numeric facts, Solana exposure, uncertainty and a Jupiter quote-only review step. Controlled-live and replay evidence are labeled separately in the evidence JSON files.

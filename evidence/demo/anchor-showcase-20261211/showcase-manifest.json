@@ -1,0 +1,107 @@
+{
+  "recordedAt": "2026-12-11",
+  "type": "edited-showcase-cut",
+  "source": "Production MP4 clips in evidence/demo/raw-production-20261211T115605Z",
+  "output": "evidence/demo/anchor-showcase-20261211/anchor-showcase-cut.mp4",
+  "outputResolution": "1920x1080",
+  "audio": "none; silent visual edit",
+  "truthBoundary": "All product frames come from the verified production capture. The controlled replay scenes remain labeled and are not live observations.",
+  "scenes": [
+    {
+      "id": "01-intro",
+      "kind": "title",
+      "start": 0,
+      "duration": 5,
+      "label": "ANCHOR / DECISIONS UNDER WATCH",
+      "caption": "A market alert says what moved. Anchor shows what it means."
+    },
+    {
+      "id": "02-reason",
+      "kind": "clip",
+      "start": 2,
+      "duration": 4.4,
+      "label": "01 / START WITH THE REASON",
+      "caption": "A thesis begins with a question, not a price alert."
+    },
+    {
+      "id": "03-exposure",
+      "kind": "clip",
+      "start": 4,
+      "duration": 5.2,
+      "label": "02 / LIVE MAINNET OBSERVATION",
+      "caption": "Solana / Helius verifies the exposure."
+    },
+    {
+      "id": "04-market",
+      "kind": "clip",
+      "start": 10.5,
+      "duration": 6,
+      "label": "03 / COINGECKO MARKET INTELLIGENCE",
+      "caption": "Exact pool identity. Coverage stays visible."
+    },
+    {
+      "id": "05-bridge",
+      "kind": "title",
+      "start": 0,
+      "duration": 3,
+      "label": "THE SIGNAL IS NOT THE DECISION",
+      "caption": "Evidence comes first. Explanation comes second."
+    },
+    {
+      "id": "06-thesis-rule",
+      "kind": "clip",
+      "start": 18.5,
+      "duration": 12.8,
+      "label": "04 / SAVE THE REASON",
+      "caption": "Human thesis becomes an approved CoinGecko rule."
+    },
+    {
+      "id": "07-replay",
+      "kind": "clip",
+      "start": 1.5,
+      "duration": 7,
+      "label": "05 / CONTROLLED REPLAY",
+      "caption": "BREACHED → investigation → supporting evidence."
+    },
+    {
+      "id": "08-evidence",
+      "kind": "clip",
+      "start": 1.5,
+      "duration": 7,
+      "label": "06 / EVIDENCE BEFORE EXPLANATION",
+      "caption": "Validated claims stay tied to observations."
+    },
+    {
+      "id": "09-quote",
+      "kind": "clip",
+      "start": 5,
+      "duration": 8,
+      "label": "07 / JUPITER QUOTE-ONLY",
+      "caption": "Position-sized estimate. Never a transaction."
+    },
+    {
+      "id": "10-timeline",
+      "kind": "clip",
+      "start": 15,
+      "duration": 9,
+      "label": "08 / DECISION TIMELINE",
+      "caption": "Scheduler execution and financial evaluation stay distinct."
+    },
+    {
+      "id": "11-mobile",
+      "kind": "clip",
+      "start": 1,
+      "duration": 5.5,
+      "label": "09 / BUILT FOR THE JUDGE",
+      "caption": "Desktop, mobile, and no funded wallet required."
+    },
+    {
+      "id": "12-outro",
+      "kind": "title",
+      "start": 0,
+      "duration": 5,
+      "label": "ANCHOR",
+      "caption": "CoinGecko defines the signal. Solana proves exposure."
+    }
+  ]
+}
