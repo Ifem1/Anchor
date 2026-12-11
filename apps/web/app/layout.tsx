@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('anchor-appearance-v1');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}" }} /></head>
       <body>{children}</body>
     </html>
   );
