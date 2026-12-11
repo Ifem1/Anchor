@@ -1,0 +1,144 @@
+{
+  "recordedAt": "2026-12-11T11:59:55.110Z",
+  "application": "https://anchor-solana-agent.vercel.app",
+  "api": "https://anchor-api.anchor-lifecycle.workers.dev",
+  "outputResolution": "1920x1080",
+  "audio": "none; no narration or music recorded",
+  "readOnlyBoundary": "No transactions, funding, custody or wallet signing beyond authentication message signatures.",
+  "liveEvidence": "Live production UI and public mainnet provider responses are marked live-mainnet-observation.",
+  "replayEvidence": "The monitoring/investigation clips are explicitly marked controlled-replay-in-production-ui by the product itself.",
+  "temporaryAuthWallet": "Generated in memory for Ed25519 message authentication and not persisted in the manifest or repository.",
+  "clips": [
+    {
+      "id": "01-landing-introduction",
+      "title": "Landing experience and product introduction",
+      "mode": "live-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/01-landing-introduction.mp4",
+      "bytes": 1314191,
+      "notes": "Hero, provider rail and the read-only Decision Intelligence framing."
+    },
+    {
+      "id": "02-wallet-authentication",
+      "title": "Wallet authentication",
+      "mode": "live-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/02-wallet-authentication.mp4",
+      "bytes": 1545661,
+      "notes": "Temporary in-memory Ed25519 signer; no wallet funding and no transaction signature."
+    },
+    {
+      "id": "03-solana-wallet-exploration",
+      "title": "Real Solana wallet exploration",
+      "mode": "live-mainnet-observation",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/03-solana-wallet-exploration.mp4",
+      "bytes": 1153096,
+      "notes": "Public Solana/Helius wallet snapshot with SPL and Token-2022 aggregation."
+    },
+    {
+      "id": "04-coingecko-market-intelligence",
+      "title": "CoinGecko market intelligence",
+      "mode": "live-mainnet-observation",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/04-coingecko-market-intelligence.mp4",
+      "bytes": 1092026,
+      "notes": "Live CoinGecko token and pool evidence, exact pool identity and coverage disclosure."
+    },
+    {
+      "id": "05-thesis-rule-approval",
+      "title": "Thesis creation, rule generation and approval",
+      "mode": "live-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/05-thesis-rule-approval.mp4",
+      "bytes": 2056932,
+      "notes": "Signed private position, human thesis note, CoinGecko-backed OpenAI rule draft and explicit approval."
+    },
+    {
+      "id": "06-monitoring-notifications-replay",
+      "title": "Autonomous monitoring results and notifications",
+      "mode": "controlled-replay-in-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/06-monitoring-notifications-replay.mp4",
+      "bytes": 730765,
+      "notes": "The modal is explicitly labeled CONTROLLED REPLAY; it demonstrates six verified cases without presenting replay data as live monitoring."
+    },
+    {
+      "id": "07-investigation-evidence-replay",
+      "title": "Validated investigations and supporting evidence",
+      "mode": "controlled-replay-in-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/07-investigation-evidence-replay.mp4",
+      "bytes": 790802,
+      "notes": "Production UI replay showing BREACHED, MET, UNKNOWN, MIGRATION, EXIT and CONFLICT evidence cases; the replay disclosure remains visible."
+    },
+    {
+      "id": "08-jupiter-position-sized-quote",
+      "title": "Jupiter position-sized quote estimate",
+      "mode": "live-mainnet-observation",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/08-jupiter-position-sized-quote.mp4",
+      "bytes": 1225362,
+      "notes": "Live amount-specific Jupiter quote attempt bound to the public wallet, exact mint and raw amount; no route remains an explicit unknown."
+    },
+    {
+      "id": "09-decision-timeline",
+      "title": "Decision timeline",
+      "mode": "live-production-ui",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/09-decision-timeline.mp4",
+      "bytes": 2003214,
+      "notes": "Live private timeline showing the saved reason and approved monitoring state; no evaluation is fabricated before the scheduler runs."
+    },
+    {
+      "id": "10-mobile-experience",
+      "title": "Mobile experience",
+      "mode": "live-mainnet-observation",
+      "source": "https://anchor-solana-agent.vercel.app",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "output": "evidence/demo/raw-production-20261211T115605Z/10-mobile-experience.mp4",
+      "bytes": 213483,
+      "notes": "Real mobile viewport; delivery MP4 is padded to 1920×1080 without overlays."
+    }
+  ],
+  "combined": "evidence/demo/raw-production-20261211T115605Z/anchor-production-raw-combined.mp4"
+}

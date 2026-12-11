@@ -27,6 +27,23 @@ The refined console makes the defining difference visible immediately: the Finan
 - [Unattended Cron/D1 evidence](../evidence/scheduler-run.json)
 - [Alert comparison](../evidence/comparison.json)
 
+### Raw production footage
+
+Recorded from the deployed application at 1920×1080, 30 fps, without narration, music or overlays. The manifest is the source of truth for scene timing and evidence mode. Clips marked `controlled-replay-in-production-ui` are deliberately labeled replay and are not live market observations.
+
+- [Timestamped scene manifest](../evidence/demo/raw-production-20261211T115605Z/scene-manifest.json)
+- [Combined raw recording (160.57 seconds)](../evidence/demo/raw-production-20261211T115605Z/anchor-production-raw-combined.mp4)
+- [01 — Landing and product introduction](../evidence/demo/raw-production-20261211T115605Z/01-landing-introduction.mp4)
+- [02 — Wallet authentication](../evidence/demo/raw-production-20261211T115605Z/02-wallet-authentication.mp4)
+- [03 — Real Solana wallet exploration](../evidence/demo/raw-production-20261211T115605Z/03-solana-wallet-exploration.mp4)
+- [04 — CoinGecko market intelligence](../evidence/demo/raw-production-20261211T115605Z/04-coingecko-market-intelligence.mp4)
+- [05 — Thesis, rule generation and approval](../evidence/demo/raw-production-20261211T115605Z/05-thesis-rule-approval.mp4)
+- [06 — Monitoring and notifications (controlled replay)](../evidence/demo/raw-production-20261211T115605Z/06-monitoring-notifications-replay.mp4)
+- [07 — Validated investigation evidence (controlled replay)](../evidence/demo/raw-production-20261211T115605Z/07-investigation-evidence-replay.mp4)
+- [08 — Jupiter position-sized quote estimate](../evidence/demo/raw-production-20261211T115605Z/08-jupiter-position-sized-quote.mp4)
+- [09 — Decision timeline](../evidence/demo/raw-production-20261211T115605Z/09-decision-timeline.mp4)
+- [10 — Mobile experience](../evidence/demo/raw-production-20261211T115605Z/10-mobile-experience.mp4)
+
 The repository also contains an authenticated browser fixture that injects a cryptographic Ed25519 Wallet Standard-compatible provider in Chromium. It signs the real challenge message in both desktop and mobile viewports; it is a browser-level authentication test, not a claim that an extension or user-owned wallet was funded.
 
 For judging, compare the labeled replay with a plain alert: an alert exposes only a threshold crossing, while Anchor preserves the approved rule, time-bounded baseline, exact CoinGecko pool identity, deterministic numeric facts, Solana exposure, uncertainty and a Jupiter quote-only review step. Controlled-live and replay evidence are labeled separately in the evidence JSON files.

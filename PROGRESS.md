@@ -41,3 +41,9 @@ Updated 2026-12-10 UTC.
 - The first due tick after deployment persisted `scheduler_eaecfb9a353a408790116ab3b772f0ee` with `trigger=cloudflare-cron`, one selected/completed/breached rule, zero failures, 22,525 ms wall-clock telemetry, 46 estimated D1 queries and four provider requests.
 - The same unattended run persisted evaluation `evaluation_be576ae2ab6e46679763e16c7104e5de` as `BREACHED`, linked to the scheduler run, with exact baseline/current observations, complete pool-set coverage and deterministic change data. It created notification `notification_91d864877bcf4fb48463939763174534`.
 - Investigation `run_1ceadf8f5bcd48c0b47cf7d7a9797bed` completed with `status=validated`, `mode=openai`, `schemaVersion=anchor.report.v1`, five bounded tool calls and two observation references. This is live unattended evidence, not replay or a manual monitor invocation.
+
+## Raw production demonstration capture — 2026-12-11 UTC
+
+- Recorded ten separate MP4 scenes and one combined 160.57-second MP4 from the deployed Vercel application at 1920×1080, 30 fps, with no narration, music or overlays. The timestamped scene manifest is `evidence/demo/raw-production-20261211T115605Z/scene-manifest.json`.
+- Live scenes cover landing, Ed25519 message authentication, a public Solana/Helius wallet snapshot, CoinGecko pool evidence, thesis/rule approval, a Jupiter quote-only estimate, the private Decision Timeline and mobile exploration. The temporary authentication signer was generated in memory; no funding, custody or transaction broadcast occurred.
+- Monitoring/notification and investigation-evidence scenes are intentionally labeled `controlled-replay-in-production-ui` in the manifest and product UI. They are not presented as live observations; the separate live unattended Cron/D1 evidence above remains the source of truth for autonomous execution.
