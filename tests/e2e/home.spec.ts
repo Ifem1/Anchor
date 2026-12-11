@@ -12,7 +12,7 @@ test("public wallet exploration stays live and read-only", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Solana public address").fill("11111111111111111111111111111111");
   await page.getByRole("button", { name: "Explore address" }).click();
-  await expect(page.getByText("LIVE MAINNET OBSERVATION", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("heading", { name: "Exposure in focus" })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("CoinGecko").first()).toBeVisible();
   await expect(page.getByText("Jupiter quote-only").first()).toBeVisible();
 });
