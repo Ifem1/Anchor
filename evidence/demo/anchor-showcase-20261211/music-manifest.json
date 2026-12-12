@@ -1,0 +1,11 @@
+{
+  "type": "edited-showcase-cut-with-voiceover-and-original-music",
+  "sourceVideo": "evidence/demo/anchor-showcase-20261211/anchor-showcase-voiceover.mp4",
+  "output": "evidence/demo/anchor-showcase-20261211/anchor-showcase-voiceover-music.mp4",
+  "durationSeconds": 87.866667,
+  "outputResolution": "1920x1080",
+  "voice": "ElevenLabs voiceover",
+  "music": "Original procedural ambient/electronic bed generated locally; no external or copyrighted source track.",
+  "mixing": "Music is sidechain-ducked below the narration and limited to avoid clipping.",
+  "truthBoundary": "All product frames come from the verified production capture. The controlled replay scenes remain labeled and are not live observations."
+}
