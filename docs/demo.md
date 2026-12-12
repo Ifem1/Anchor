@@ -51,6 +51,9 @@ The raw capture is accompanied by a shorter, silent visual showcase inspired by 
 - [Polished Anchor showcase cut (77.9 seconds)](../evidence/demo/anchor-showcase-20261211/anchor-showcase-cut.mp4)
 - [Showcase scene manifest](../evidence/demo/anchor-showcase-20261211/showcase-manifest.json)
 - [Showcase build script](../scripts/build-showcase-demo.mjs)
+- [ElevenLabs narrated showcase (87.87 seconds)](../evidence/demo/anchor-showcase-20261211/anchor-showcase-voiceover.mp4)
+- [Narrated showcase manifest](../evidence/demo/anchor-showcase-20261211/voiceover-manifest.json)
+- [Narration script](../evidence/demo/anchor-showcase-20261211/voiceover-script.txt)
 
 The repository also contains an authenticated browser fixture that injects a cryptographic Ed25519 Wallet Standard-compatible provider in Chromium. It signs the real challenge message in both desktop and mobile viewports; it is a browser-level authentication test, not a claim that an extension or user-owned wallet was funded.
 

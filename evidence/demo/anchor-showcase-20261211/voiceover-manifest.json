@@ -1,0 +1,14 @@
+{
+  "type": "edited-showcase-cut-with-voiceover",
+  "sourceVideo": "evidence/demo/anchor-showcase-20261211/anchor-showcase-cut.mp4",
+  "voiceoverAudio": "evidence/demo/anchor-showcase-20261211/voiceover.mp3",
+  "output": "evidence/demo/anchor-showcase-20261211/anchor-showcase-voiceover.mp4",
+  "voiceProvider": "ElevenLabs",
+  "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+  "narrationScript": "evidence/demo/anchor-showcase-20261211/voiceover-script.txt",
+  "durationSeconds": 87.849796,
+  "outputResolution": "1920x1080",
+  "audio": "ElevenLabs voiceover; no music",
+  "tailHandling": "Final end card held for 10.10 seconds so the complete narration finishes without cutting the evidence story.",
+  "truthBoundary": "All product frames come from the verified production capture. The controlled replay scenes remain labeled and are not live observations."
+}

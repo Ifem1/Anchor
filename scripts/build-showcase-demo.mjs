@@ -35,7 +35,7 @@ const scenes = [
   { id: "09-quote", kind: "clip", input: clips.quote, start: 5, duration: 8, label: "07 / JUPITER QUOTE-ONLY", caption: "Position-sized estimate. Never a transaction." },
   { id: "10-timeline", kind: "clip", input: clips.timeline, start: 15, duration: 9, label: "08 / DECISION TIMELINE", caption: "Scheduler execution and financial evaluation stay distinct." },
   { id: "11-mobile", kind: "clip", input: clips.mobile, start: 1, duration: 5.5, label: "09 / BUILT FOR THE JUDGE", caption: "Desktop, mobile, and no funded wallet required." },
-  { id: "12-outro", kind: "title", duration: 5, kicker: "ANCHOR", line1: "CoinGecko defines the signal.", line2: "Solana proves exposure.", sub: "Anchor keeps the decision honest.\nLive production walkthrough · controlled replay labeled · read-only by design", tag: "COINGECKO × SOLANA / AI AGENT TRACK" },
+  { id: "12-outro", kind: "title", duration: 5, kicker: "ANCHOR", line1: "CoinGecko defines the signal.", line2: "Solana establishes exposure.", sub: "Anchor keeps the decision honest.\nLive production walkthrough · controlled replay labeled · read-only by design", tag: "COINGECKO × SOLANA / AI AGENT TRACK" },
 ];
 
 function escapeText(value) {
@@ -65,7 +65,8 @@ function titleFilter(scene) {
     filters.push("drawbox=x=190:y=715:w=610:h=64:color=0xf1ae36:t=fill");
     filters.push(draw(scene.tag, 220, 734, 23, "0x0e3227"));
   }
-  filters.push(`fade=t=in:st=0:d=0.35`, `fade=t=out:st=${last}:d=0.3`);
+  filters.push(`fade=t=in:st=0:d=0.35`);
+  if (scene.id !== "12-outro") filters.push(`fade=t=out:st=${last}:d=0.3`);
   return filters.join(",");
 }
 

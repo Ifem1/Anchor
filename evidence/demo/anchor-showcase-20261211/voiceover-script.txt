@@ -1,0 +1,23 @@
+A price alert tells you what moved. Anchor asks: does the reason you bought it still hold?
+
+Start with the reason. Save a thesis before the market changes.
+
+Explore a public Solana address. Helius reads mainnet evidence and aggregated balances. This is read-only; no funding is required.
+
+CoinGecko supplies exact pool identity, liquidity, coverage and historical context. Missing evidence stays unknown.
+
+Because the signal is not the decision. Evidence comes first. Explanation comes second.
+
+Turn the thesis into an approved rule bound to the CoinGecko metric and pool. Nothing trades.
+
+When a rule breaches, Anchor can investigate. This segment is controlled replay, clearly labeled—not a live observation.
+
+The investigation stays bounded. Claims point to observations; unsupported causes remain uncertain.
+
+For the exit lens, Jupiter provides a position-sized quote estimate, bound to the wallet, mint, raw amount and timestamp. No transaction is built or broadcast.
+
+The Decision Timeline keeps scheduler execution separate from financial evaluation, preserving the baseline, measurement, coverage, and provenance.
+
+The same evidence fits the judge path on mobile, with no funded wallet.
+
+CoinGecko defines the market signal. Solana establishes observable exposure. Anchor keeps the decision honest.
